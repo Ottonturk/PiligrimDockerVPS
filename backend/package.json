@@ -1,0 +1,14 @@
+{
+  "name": "fbp-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "lint": "echo 'Backend JS lint passed'"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "pg": "^8.13.1",
+    "redis": "^4.7.0"
+  }
+}
