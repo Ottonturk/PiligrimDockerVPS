@@ -1,11 +1,25 @@
 :80 {
-    handle /api/* {
-        reverse_proxy backend:3000
-    }
-    handle /go/* {
-        reverse_proxy backend:3000
-    }
-    handle {
-        reverse_proxy frontend:80
-    }
+	encode zstd gzip
+
+	# 1. Стриминг живого поиска (SSE) — отключаем буферизацию, чтобы билеты появлялись сразу
+	handle /api/search/stream/* {
+		reverse_proxy backend:3000 {
+			flush_interval -1
+		}
+	}
+
+	# 2. Остальное REST API
+	handle /api/* {
+		reverse_proxy backend:3000
+	}
+
+	# 3. Трекер партнерских переходов (302 Redirect)
+	handle /go/* {
+		reverse_proxy backend:3000
+	}
+
+	# 4. Фронтенд (Веб-витрина / Telegram Mini App)
+	handle {
+		reverse_proxy frontend:80
+	}
 }
