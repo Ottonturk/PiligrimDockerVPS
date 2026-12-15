@@ -3,8 +3,10 @@ name: CI/CD Pipeline
 on:
   pull_request:
     branches: [ main ]
+    paths-ignore: ['**.md']
   push:
     branches: [ main ]
+    paths-ignore: ['**.md']
 
 jobs:
   js-checks:
@@ -26,7 +28,6 @@ jobs:
             fi
           done
 
-          
   python-tests:
     name: Python Pytest Suite
     runs-on: ubuntu-latest
@@ -50,7 +51,6 @@ jobs:
           done
           pytest || [ $? -eq 5 ]
 
-
   deploy:
     name: Build Images & Deploy to VPS
     needs: [js-checks, python-tests]
@@ -63,6 +63,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set lowercase repository name
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "REPO_LOWER=${REPO_LOWER}" >> $GITHUB_ENV
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -70,13 +75,35 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push all service images
-        run: |
-          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          for service in backend bot frontend; do
-            docker build -t ghcr.io/${REPO_LOWER}-${service}:latest ./${service}
-            docker push ghcr.io/${REPO_LOWER}-${service}:latest
-          done
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ghcr.io/${{ env.REPO_LOWER }}-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push Bot
+        uses: docker/build-push-action@v6
+        with:
+          context: ./bot
+          push: true
+          tags: ghcr.io/${{ env.REPO_LOWER }}-bot:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: ghcr.io/${{ env.REPO_LOWER }}-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Deploy configs and restart containers on VPS
         env:
@@ -95,6 +122,7 @@ jobs:
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no proxy/Caddyfile ${VPS_USER}@${VPS_HOST}:/opt/piligrim-vps/proxy/Caddyfile
 
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_HOST} << EOF
+            set -e
             cd /opt/piligrim-vps
             echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             docker compose -f docker-compose.prod.yml pull
