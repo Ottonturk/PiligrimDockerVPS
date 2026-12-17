@@ -1,10 +1,11 @@
 {
-  "name": "fbp-backend",
+  "name": "piligrim-flights-backend",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "lint": "echo 'Backend JS lint passed'"
+    "lint": "node scripts/check-syntax.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "express": "^4.21.0",

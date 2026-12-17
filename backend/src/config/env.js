@@ -1,29 +1,62 @@
-const DEFAULT_FR24_URL = 'https://' + '://flightradar24.com' + '/api';
+const DEFAULT_FR24_URL = 'https://fr24api.flightradar24.com/api';
 
 const adminIds = (process.env.ADMIN_TELEGRAM_IDS || '')
   .split(',')
-  .map((id) => Number(id.trim()))
-  .filter((id) => Number.isFinite(id) && id > 0);
-  
+  .map((id) => id.trim())
+  .filter(Boolean);
+
+const defaultAllowedRedirectHosts = [
+  'aviasales.ru',
+  'aviasales.com',
+  'tp.media',
+  'tp.st',
+  'trip.com',
+  'travel.yandex.ru',
+  'kiwi.com',
+];
+
+const extraRedirectHosts = (process.env.ALLOWED_REDIRECT_HOSTS || '')
+  .split(',')
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
+
 export const config = {
+  nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 3000,
+  domainName: (process.env.DOMAIN_NAME || 'http://localhost:8081').replace(/\/$/, ''),
   databaseUrl: process.env.DATABASE_URL || '',
+  redisUrl: process.env.REDIS_URL || '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
-  notifyIntervalMinutes: Number(process.env.NOTIFY_INTERVAL_MINUTES) || 20,
+  botUsername: process.env.BOT_USERNAME || '',
   adminIds,
   rateLimit: {
     perMinute: Number(process.env.RATE_LIMIT_PER_MINUTE) || 15,
-    perDay: Number(process.env.RATE_LIMIT_PER_DAY) || 30
+    perDay: Number(process.env.RATE_LIMIT_PER_DAY) || 40,
   },
+  amadeus: {
+    env: (process.env.AMADEUS_ENV || 'mock').toLowerCase(),
+    clientId: process.env.AMADEUS_CLIENT_ID || '',
+    clientSecret: process.env.AMADEUS_CLIENT_SECRET || '',
+  },
+  travelpayouts: {
+    token: process.env.TRAVELPAYOUTS_TOKEN || '',
+    marker: process.env.TRAVELPAYOUTS_MARKER || '',
+    trs: process.env.TRAVELPAYOUTS_TRS || '',
+  },
+  fxRatesToRub: {
+    RUB: 1,
+    EUR: Number(process.env.FX_EUR_RUB) || 100,
+    USD: Number(process.env.FX_USD_RUB) || 92,
+    GBP: Number(process.env.FX_GBP_RUB) || 117,
+    TRY: Number(process.env.FX_TRY_RUB) || 2.8,
+    AED: Number(process.env.FX_AED_RUB) || 25,
+    KZT: Number(process.env.FX_KZT_RUB) || 0.19,
+  },
+  allowedRedirectHosts: Array.from(new Set([...defaultAllowedRedirectHosts, ...extraRedirectHosts])),
   fr24: {
     baseUrl: (process.env.FR24_API_BASE_URL || DEFAULT_FR24_URL).replace(/\/$/, ''),
     token: process.env.FR24_API_TOKEN || '',
     timeoutMs: 10000,
-    cacheTtlMs: 60000
+    cacheTtlMs: 60000,
   },
-  partners: {
-    aviasales: process.env.PARTNER_URL_AVIASALES || 'https://aviasales.tp.st/AYH9nTs0',
-    trip: process.env.PARTNER_URL_TRIP || 'https://trip.com',
-    yandex: process.env.PARTNER_URL_YANDEX || 'https://yandex.ru'
-  }
 };

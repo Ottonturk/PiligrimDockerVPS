@@ -1,60 +1,143 @@
 import { redis } from '../db/redis.js';
-import { searchAliExpressRu } from '../adapters/aliexpressRuAdapter.js';
-import { searchAliExpressGlobal } from '../adapters/aliexpressGlobalAdapter.js';
-import { searchYandexMarket } from '../adapters/yandexMarketAdapter.js';
-import { searchOzon } from '../adapters/ozonAdapter.js';
+import { searchAmadeusFlights } from '../adapters/amadeusAdapter.js';
+// По мере готовности подключите сюда российские и международные агрегаторы:
+// import { searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
+// import { searchYandexFlights } from '../adapters/yandexTravelAdapter.js';
 
-const RU_ADAPTERS = {
-  aliexpress_ru: searchAliExpressRu,
-  yandex: searchYandexMarket,
-  ozon: searchOzon,
+const FLIGHT_ADAPTERS = {
+  amadeus: searchAmadeusFlights,
+  // aviasales: searchTravelpayoutsFlights,
+  // yandex: searchYandexFlights,
 };
 
-export async function aggregateSearch({ query, region = 'RU', marketplaces = [] }) {
-  const cleanQuery = String(query).trim().toLowerCase();
+const CACHE_TTL_SECONDS = 900; // 15 минут
 
-  if (region === 'GLOBAL') {
-    const cacheKey = `search:v3:GLOBAL:${cleanQuery}`;
-    const cached = await redis.get(cacheKey);
-    if (cached) return JSON.parse(cached);
+function buildCacheKey({ origin, destination, departureDate, returnDate, adults, travelClass }, activeProviders) {
+  const o = String(origin).trim().toUpperCase();
+  const d = String(destination).trim().toUpperCase();
+  const ret = returnDate ? String(returnDate).trim() : 'ow';
+  const pax = Number(adults) || 1;
+  const cls = String(travelClass || 'ECONOMY').toUpperCase();
+  const providersStr = [...activeProviders].sort().join(',');
 
-    const items = await searchAliExpressGlobal(cleanQuery, 20);
-    if (items.length > 0) {
-      await redis.setEx(cacheKey, 900, JSON.stringify(items));
+  return `flights:v1:${providersStr}:${o}:${d}:${departureDate}:${ret}:${pax}:${cls}`;
+}
+
+/**
+ * Склеивает офферы разных провайдеров в единую карточку рейса по flightHash
+ */
+function mergeOffersIntoMap(groupedMap, normalizedItems) {
+  for (const item of normalizedItems) {
+    if (!item || !item.flightHash || !item.offer) continue;
+
+    const existing = groupedMap.get(item.flightHash);
+    if (existing) {
+      const isDuplicate = existing.offers.some((o) => o.offerId === item.offer.offerId);
+      if (!isDuplicate) {
+        existing.offers.push(item.offer);
+      }
+    } else {
+      groupedMap.set(item.flightHash, {
+        flightHash: item.flightHash,
+        itineraries: item.itineraries,
+        offers: [item.offer],
+      });
     }
-    return items;
+  }
+}
+
+/**
+ * Агрегатор поиска авиабилетов с кэшированием в Redis и поддержкой SSE-стриминга
+ */
+export async function aggregateFlightSearch(
+  { origin, destination, departureDate, returnDate = null, adults = 1, travelClass = 'ECONOMY', providers = [] },
+  onProgress = null
+) {
+  if (!origin || !destination || !departureDate) {
+    throw new Error('Missing required flight search parameters: origin, destination, departureDate');
   }
 
-  // Для контура RU опрашиваем выбранные площадки параллельно
   const activeKeys =
-    Array.isArray(marketplaces) && marketplaces.length > 0
-      ? marketplaces.filter((m) => RU_ADAPTERS[m])
-      : Object.keys(RU_ADAPTERS);
+    Array.isArray(providers) && providers.length > 0
+      ? providers.filter((p) => FLIGHT_ADAPTERS[p])
+      : Object.keys(FLIGHT_ADAPTERS);
 
   if (activeKeys.length === 0) return [];
 
-  const sortedKeys = [...activeKeys].sort();
-  const cacheKey = `search:v3:RU:${sortedKeys.join(',')}:${cleanQuery}`;
+  const cacheKey = buildCacheKey(
+    { origin, destination, departureDate, returnDate, adults, travelClass },
+    activeKeys
+  );
 
+  // 1. Проверяем кэш Redis
   const cached = await redis.get(cacheKey);
   if (cached) {
-    return JSON.parse(cached);
+    try {
+      const parsed = JSON.parse(cached);
+      if (typeof onProgress === 'function') {
+        await onProgress(parsed, {
+          fromCache: true,
+          completedProviders: [...activeKeys],
+          totalProviders: activeKeys.length,
+        });
+      }
+      return parsed;
+    } catch {
+      // Если кэш повреждён, продолжаем живой опрос
+    }
   }
 
-  const tasks = sortedKeys.map((key) => RU_ADAPTERS[key](cleanQuery, 15));
-  const settled = await Promise.allSettled(tasks);
+  // 2. Опрашиваем провайдеров параллельно с прогрессивной отдачей (SSE)
+  const groupedFlights = new Map();
+  const completedProviders = [];
 
-  const combined = [];
-  settled.forEach((result, idx) => {
-    if (result.status === 'fulfilled' && Array.isArray(result.value)) {
-      combined.push(...result.value);
-    } else {
-      console.warn(`Adapter ${sortedKeys[idx]} failed:`, result.reason?.message || 'Unknown error');
+  const searchParams = {
+    origin: String(origin).trim().toUpperCase(),
+    destination: String(destination).trim().toUpperCase(),
+    departureDate: String(departureDate).trim(),
+    returnDate: returnDate ? String(returnDate).trim() : null,
+    adults: Number(adults) || 1,
+    travelClass: String(travelClass || 'ECONOMY').toUpperCase(),
+  };
+
+  const tasks = activeKeys.map(async (providerKey) => {
+    try {
+      const items = await FLIGHT_ADAPTERS[providerKey](searchParams);
+      if (Array.isArray(items) && items.length > 0) {
+        mergeOffersIntoMap(groupedFlights, items);
+      }
+      completedProviders.push(providerKey);
+
+      if (typeof onProgress === 'function') {
+        await onProgress(Array.from(groupedFlights.values()), {
+          fromCache: false,
+          provider: providerKey,
+          completedProviders: [...completedProviders],
+          totalProviders: activeKeys.length,
+        });
+      }
+    } catch (err) {
+      completedProviders.push(providerKey);
+      console.warn(`Flight adapter [${providerKey}] failed:`, err?.message || 'Unknown error');
+      if (typeof onProgress === 'function') {
+        await onProgress(Array.from(groupedFlights.values()), {
+          fromCache: false,
+          provider: providerKey,
+          error: true,
+          completedProviders: [...completedProviders],
+          totalProviders: activeKeys.length,
+        });
+      }
     }
   });
 
+  await Promise.allSettled(tasks);
+
+  const combined = Array.from(groupedFlights.values());
+
+  // 3. Сохраняем непустую выдачу в Redis
   if (combined.length > 0) {
-    await redis.setEx(cacheKey, 900, JSON.stringify(combined));
+    await redis.setEx(cacheKey, CACHE_TTL_SECONDS, JSON.stringify(combined));
   }
 
   return combined;

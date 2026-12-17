@@ -28,8 +28,23 @@ export async function initDb() {
       external_id VARCHAR(128) NOT NULL,
       product_title TEXT,
       price_rub NUMERIC(12, 2),
+      price_original NUMERIC(12, 2),
+      currency VARCHAR(8) DEFAULT 'RUB',
+      origin VARCHAR(8),
+      destination VARCHAR(8),
+      departure_date DATE,
+      user_source VARCHAR(16) DEFAULT 'web',
+      sub_id VARCHAR(128),
       clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
     );
+
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS price_original NUMERIC(12, 2);
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS currency VARCHAR(8) DEFAULT 'RUB';
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS origin VARCHAR(8);
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS destination VARCHAR(8);
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS departure_date DATE;
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS user_source VARCHAR(16) DEFAULT 'web';
+    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS sub_id VARCHAR(128);
 
     CREATE TABLE IF NOT EXISTS user_daily_usage (
       telegram_id BIGINT NOT NULL,
@@ -40,6 +55,7 @@ export async function initDb() {
 
     CREATE INDEX IF NOT EXISTS idx_partner_clicks_marketplace ON partner_clicks(marketplace);
     CREATE INDEX IF NOT EXISTS idx_partner_clicks_clicked_at ON partner_clicks(clicked_at);
+    CREATE INDEX IF NOT EXISTS idx_partner_clicks_route ON partner_clicks(origin, destination);
   `);
 }
 

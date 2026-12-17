@@ -1,13 +1,21 @@
 import express from 'express';
+import { config } from './config/env.js';
 import { checkDb, initDb, pool } from './db/pool.js';
 import { connectRedis, redis } from './db/redis.js';
 import searchRoutes from './routes/search.routes.js';
 import goRoutes from './routes/go.routes.js';
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = config.port;
 
-app.use(express.json());
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '256kb' }));
+
+// Поисковики не должны индексировать JSON API
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 
 app.get('/api/health', async (_req, res) => {
   let dbOk = false;
@@ -21,7 +29,7 @@ app.get('/api/health', async (_req, res) => {
 
   res.json({
     status: 'ok',
-    service: 'find-better-price-backend',
+    service: 'piligrim-flights-backend',
     db: dbOk,
     redis: redisOk,
     timestamp: new Date().toISOString(),
@@ -29,9 +37,8 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.get('/api/v1/stats', async (req, res) => {
-  const adminIds = (process.env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim());
   const userId = req.header('X-Telegram-User-Id');
-  if (!adminIds.includes(String(userId))) {
+  if (!userId || !config.adminIds.includes(String(userId).trim())) {
     return res.status(403).json({ error: 'Доступ запрещен' });
   }
 
@@ -55,5 +62,5 @@ app.use('/go', goRoutes);
 await initDb();
 await connectRedis();
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`FindBetterPrice backend listening on port ${PORT}`);
+  console.log(`Piligrim Flights backend listening on port ${PORT}`);
 });
