@@ -2,7 +2,10 @@ import express from 'express';
 import { config } from './config/env.js';
 import { checkDb, initDb, pool } from './db/pool.js';
 import { connectRedis, redis } from './db/redis.js';
+import { getEnabledProviderKeys } from './services/searchAggregator.js';
 import searchRoutes from './routes/search.routes.js';
+import calendarRoutes from './routes/calendar.routes.js';
+import locationsRoutes from './routes/locations.routes.js';
 import goRoutes from './routes/go.routes.js';
 
 const app = express();
@@ -30,6 +33,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     status: 'ok',
     service: 'piligrim-flights-backend',
+    providers: getEnabledProviderKeys(),
     db: dbOk,
     redis: redisOk,
     timestamp: new Date().toISOString(),
@@ -57,6 +61,8 @@ app.get('/api/v1/stats', async (req, res) => {
 });
 
 app.use('/api/v1/search', searchRoutes);
+app.use('/api/v1/calendar', calendarRoutes);
+app.use('/api/v1/locations', locationsRoutes);
 app.use('/go', goRoutes);
 
 await initDb();

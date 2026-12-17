@@ -1,16 +1,30 @@
 import { redis } from '../db/redis.js';
+import { searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
 import { searchAmadeusFlights } from '../adapters/amadeusAdapter.js';
-// По мере готовности подключите сюда российские и международные агрегаторы:
-// import { searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
+// По мере подключения российских агрегаторов добавьте сюда:
 // import { searchYandexFlights } from '../adapters/yandexTravelAdapter.js';
 
 const FLIGHT_ADAPTERS = {
+  aviasales: searchTravelpayoutsFlights,
   amadeus: searchAmadeusFlights,
-  // aviasales: searchTravelpayoutsFlights,
   // yandex: searchYandexFlights,
 };
 
 const CACHE_TTL_SECONDS = 900; // 15 минут
+
+/**
+ * Возвращает список активных провайдеров с учётом приоритета РФ-источников.
+ * По умолчанию активен только Travelpayouts / Aviasales; Amadeus включается
+ * явным флагом ENABLE_AMADEUS=true.
+ */
+export function getEnabledProviderKeys() {
+  const keys = ['aviasales'];
+  const enableAmadeus = String(process.env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true';
+  if (enableAmadeus) {
+    keys.push('amadeus');
+  }
+  return keys;
+}
 
 function buildCacheKey({ origin, destination, departureDate, returnDate, adults, travelClass }, activeProviders) {
   const o = String(origin).trim().toUpperCase();
@@ -20,7 +34,7 @@ function buildCacheKey({ origin, destination, departureDate, returnDate, adults,
   const cls = String(travelClass || 'ECONOMY').toUpperCase();
   const providersStr = [...activeProviders].sort().join(',');
 
-  return `flights:v1:${providersStr}:${o}:${d}:${departureDate}:${ret}:${pax}:${cls}`;
+  return `flights:v2:${providersStr}:${o}:${d}:${departureDate}:${ret}:${pax}:${cls}`;
 }
 
 /**
@@ -57,10 +71,14 @@ export async function aggregateFlightSearch(
     throw new Error('Missing required flight search parameters: origin, destination, departureDate');
   }
 
+  const enabledKeys = getEnabledProviderKeys();
+  const enabledSet = new Set(enabledKeys);
+
+  // Защита квот: клиент может выбрать только среди разрешённых на сервере провайдеров
   const activeKeys =
     Array.isArray(providers) && providers.length > 0
-      ? providers.filter((p) => FLIGHT_ADAPTERS[p])
-      : Object.keys(FLIGHT_ADAPTERS);
+      ? providers.filter((p) => enabledSet.has(p) && FLIGHT_ADAPTERS[p])
+      : enabledKeys;
 
   if (activeKeys.length === 0) return [];
 
