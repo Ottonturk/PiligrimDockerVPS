@@ -2,7 +2,7 @@
 	encode zstd gzip
 
 	# 1. Стриминг живого поиска (SSE) — отключаем буферизацию, чтобы билеты появлялись сразу
-	handle /api/search/stream/* {
+	handle /api/v1/search/stream* {
 		reverse_proxy backend:3000 {
 			flush_interval -1
 		}
