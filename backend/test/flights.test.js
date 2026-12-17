@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
-import { buildAviasalesAffiliateUrl } from '../src/adapters/travelpayoutsAdapter.js';
+import { buildAviasalesAffiliateUrl, isTravelpayoutsMockMode } from '../src/adapters/travelpayoutsAdapter.js';
 import { convertToBaseRub, parseCbrXmlRates } from '../src/services/currencyService.js';
 import { parseIsoDurationToMinutes, rankFlights } from '../src/services/rankingService.js';
 import { searchLocations } from '../src/services/locationsService.js';
@@ -54,6 +54,11 @@ test('affiliate URL builders preserve params and attach marker + trs cleanly', (
 
   const tpUrl = buildAviasalesAffiliateUrl('/search/MOW1506IST1?t=SU123');
   assert.equal(tpUrl, 'https://www.aviasales.ru/search/MOW1506IST1?t=SU123&marker=123456&trs=98765');
+
+  // Заглушки вроде your_tp_token в режиме auto должны безопасно оставаться в mock-режиме
+  process.env.TRAVELPAYOUTS_ENV = 'auto';
+  process.env.TRAVELPAYOUTS_TOKEN = 'your_tp_token';
+  assert.equal(isTravelpayoutsMockMode(), true);
 
   const roundTripUrl = buildPartnerFallbackUrl(
     [

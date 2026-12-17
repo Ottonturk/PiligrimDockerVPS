@@ -1,8 +1,18 @@
 {
-  "name": "service-frontend",
+  "name": "piligrim-flights-frontend",
   "version": "1.0.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "lint": "echo 'Frontend JS lint passed'",
-    "test": "echo 'Frontend tests passed'"
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "node scripts/check-frontend.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "next": "^15.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   }
 }

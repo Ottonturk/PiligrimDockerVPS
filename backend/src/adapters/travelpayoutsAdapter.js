@@ -36,7 +36,9 @@ export function isTravelpayoutsMockMode() {
   if (mode === 'mock') return true;
   if (mode === 'live') return false;
   const token = getTravelpayoutsToken();
-  return !token || token === 'your_travelpayouts_token';
+  if (!token || token.length < 16) return true;
+  const lower = token.toLowerCase();
+  return lower.startsWith('your_') || lower.includes('placeholder') || lower.includes('changeme');
 }
 
 export function getAirlineName(code) {

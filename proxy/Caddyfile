@@ -18,8 +18,8 @@
 		reverse_proxy backend:3000
 	}
 
-	# 4. Фронтенд (Веб-витрина / Telegram Mini App)
+	# 4. Фронтенд (Next.js SSR Веб-витрина / Telegram Mini App)
 	handle {
-		reverse_proxy frontend:80
+		reverse_proxy frontend:3000
 	}
 }

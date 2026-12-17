@@ -42,8 +42,13 @@ services:
     restart: unless-stopped
     mem_limit: 768m
     env_file: .env
+    environment:
+      - INTERNAL_BACKEND_URL=http://backend:3000
+      - NEXT_PUBLIC_SITE_URL=${DOMAIN_NAME}
     expose:
-      - "80"
+      - "3000"
+    depends_on:
+      - backend
 
   postgres:
     image: postgres:16-alpine
