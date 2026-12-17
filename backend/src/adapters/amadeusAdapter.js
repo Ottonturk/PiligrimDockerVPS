@@ -1,5 +1,7 @@
-import crypto from 'node:crypto';
 import { redis } from '../db/redis.js';
+import { buildFlightHash, normalizeFlightNumber } from '../utils/flightHash.js';
+
+export { buildFlightHash };
 
 const AMADEUS_HOSTS = {
   test: 'https://test.api.amadeus.com',
@@ -52,48 +54,6 @@ async function getAccessToken(envMode) {
   await redis.setEx(tokenCacheKey, ttl, data.access_token);
 
   return data.access_token;
-}
-
-/**
- * Нормализация номера рейса (убирает ведущие нули: '0414' -> '414')
- */
-function normalizeFlightNumber(num) {
-  const raw = String(num || '').trim().toUpperCase();
-  if (/^\d+$/.test(raw)) {
-    return String(parseInt(raw, 10));
-  }
-  return raw;
-}
-
-/**
- * Нормализация локального времени вылета до YYYY-MM-DDTHH:MM (без таймзоны)
- * для стабильной дедупликации между Amadeus и Travelpayouts/Aviasales.
- */
-function normalizeLocalDepartureMinute(isoDateTime = '') {
-  const match = String(isoDateTime).match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
-  return match ? match[1] : String(isoDateTime).slice(0, 16);
-}
-
-/**
- * Генерация уникального отпечатка рейса для дедупликации между провайдерами
- */
-export function buildFlightHash(itineraries) {
-  const segmentsKey = (itineraries || [])
-    .map((it) =>
-      (it.segments || [])
-        .map((seg) => {
-          const carrier = String(seg.carrierCode || '').trim().toUpperCase();
-          const number = normalizeFlightNumber(seg.number);
-          const depIata = String(seg.departure?.iataCode || seg.origin || '').trim().toUpperCase();
-          const arrIata = String(seg.arrival?.iataCode || seg.destination || '').trim().toUpperCase();
-          const depMinute = normalizeLocalDepartureMinute(seg.departure?.at || seg.departureAt);
-          return `${carrier}_${number}_${depIata}_${arrIata}_${depMinute}`;
-        })
-        .join('|')
-    )
-    .join('::');
-
-  return crypto.createHash('sha256').update(segmentsKey).digest('hex').slice(0, 16);
 }
 
 /**

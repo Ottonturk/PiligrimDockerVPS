@@ -33,15 +33,25 @@ export const config = {
     perMinute: Number(process.env.RATE_LIMIT_PER_MINUTE) || 15,
     perDay: Number(process.env.RATE_LIMIT_PER_DAY) || 40,
   },
+  providers: {
+    enableAmadeus: String(process.env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true',
+  },
   amadeus: {
     env: (process.env.AMADEUS_ENV || 'mock').toLowerCase(),
     clientId: process.env.AMADEUS_CLIENT_ID || '',
     clientSecret: process.env.AMADEUS_CLIENT_SECRET || '',
   },
   travelpayouts: {
+    env: (process.env.TRAVELPAYOUTS_ENV || 'auto').toLowerCase(), // 'auto' | 'mock' | 'live'
+    apiBase: (process.env.TRAVELPAYOUTS_API_BASE || 'https://api.travelpayouts.com').replace(/\/$/, ''),
     token: process.env.TRAVELPAYOUTS_TOKEN || '',
     marker: process.env.TRAVELPAYOUTS_MARKER || '',
     trs: process.env.TRAVELPAYOUTS_TRS || '',
+  },
+  fx: {
+    autoSync: String(process.env.FX_AUTO_SYNC || 'true').trim().toLowerCase() !== 'false',
+    cbrUrl: process.env.FX_CBR_URL || 'https://www.cbr.ru/scripts/XML_daily.asp',
+    cacheTtlSec: Number(process.env.FX_CACHE_TTL_SEC) || 43200, // 12 часов
   },
   fxRatesToRub: {
     RUB: 1,
@@ -51,6 +61,9 @@ export const config = {
     TRY: Number(process.env.FX_TRY_RUB) || 2.8,
     AED: Number(process.env.FX_AED_RUB) || 25,
     KZT: Number(process.env.FX_KZT_RUB) || 0.19,
+  },
+  locations: {
+    syncRemote: String(process.env.LOCATIONS_SYNC_REMOTE || 'false').trim().toLowerCase() === 'true',
   },
   allowedRedirectHosts: Array.from(new Set([...defaultAllowedRedirectHosts, ...extraRedirectHosts])),
   fr24: {

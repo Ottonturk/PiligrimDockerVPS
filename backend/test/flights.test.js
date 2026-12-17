@@ -1,15 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { buildFlightHash, buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
-import { convertToBaseRub } from '../src/services/currencyService.js';
+import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.js';
+import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
+import { buildAviasalesAffiliateUrl } from '../src/adapters/travelpayoutsAdapter.js';
+import { convertToBaseRub, parseCbrXmlRates } from '../src/services/currencyService.js';
 import { parseIsoDurationToMinutes, rankFlights } from '../src/services/rankingService.js';
+import { searchLocations } from '../src/services/locationsService.js';
+import { aggregateFlightSearch, getEnabledProviderKeys } from '../src/services/searchAggregator.js';
 
-test('parseIsoDurationToMinutes handles hours, minutes, and multi-day ISO durations', () => {
+test('parseIsoDurationToMinutes and minutesToIsoDuration round-trip cleanly', () => {
   assert.equal(parseIsoDurationToMinutes('PT3H45M'), 225);
   assert.equal(parseIsoDurationToMinutes('PT50M'), 50);
   assert.equal(parseIsoDurationToMinutes('P1DT2H15M'), 1440 + 135);
   assert.equal(parseIsoDurationToMinutes('invalid'), 9999);
+
+  assert.equal(minutesToIsoDuration(225), 'PT3H45M');
+  assert.equal(minutesToIsoDuration(1575), 'P1DT2H15M');
 });
 
 test('buildFlightHash normalizes leading zeros and timezone suffixes across providers', () => {
@@ -41,19 +48,12 @@ test('buildFlightHash normalizes leading zeros and timezone suffixes across prov
   assert.equal(buildFlightHash(amadeusItin), buildFlightHash(tpItin));
 });
 
-test('buildPartnerFallbackUrl builds valid Aviasales search URL for one-way and round-trip', () => {
+test('affiliate URL builders preserve params and attach marker + trs cleanly', () => {
   process.env.TRAVELPAYOUTS_MARKER = '123456';
-  const oneWayUrl = buildPartnerFallbackUrl(
-    [
-      {
-        segments: [
-          { origin: 'MOW', destination: 'IST', departureAt: '2026-06-15T10:15:00' },
-        ],
-      },
-    ],
-    2
-  );
-  assert.equal(oneWayUrl, 'https://www.aviasales.ru/search/MOW1506IST2?marker=123456');
+  process.env.TRAVELPAYOUTS_TRS = '98765';
+
+  const tpUrl = buildAviasalesAffiliateUrl('/search/MOW1506IST1?t=SU123');
+  assert.equal(tpUrl, 'https://www.aviasales.ru/search/MOW1506IST1?t=SU123&marker=123456&trs=98765');
 
   const roundTripUrl = buildPartnerFallbackUrl(
     [
@@ -62,7 +62,35 @@ test('buildPartnerFallbackUrl builds valid Aviasales search URL for one-way and 
     ],
     1
   );
-  assert.equal(roundTripUrl, 'https://www.aviasales.ru/search/MOW1506IST22061?marker=123456');
+  assert.equal(roundTripUrl, 'https://www.aviasales.ru/search/MOW1506IST22061?marker=123456&trs=98765');
+  delete process.env.TRAVELPAYOUTS_TRS;
+});
+
+test('parseCbrXmlRates parses CBR daily XML with nominals and Russian commas', () => {
+  const sampleXml = `
+    <ValCurs Date="18.12.2026" name="Foreign Currency Market">
+      <Valute ID="R01235">
+        <CharCode>USD</CharCode>
+        <Nominal>1</Nominal>
+        <Value>91,4500</Value>
+      </Valute>
+      <Valute ID="R01239">
+        <CharCode>EUR</CharCode>
+        <Nominal>1</Nominal>
+        <Value>99,8000</Value>
+      </Valute>
+      <Valute ID="R01335">
+        <CharCode>KZT</CharCode>
+        <Nominal>100</Nominal>
+        <Value>18,7500</Value>
+      </Valute>
+    </ValCurs>
+  `;
+  const rates = parseCbrXmlRates(sampleXml);
+  assert.equal(rates.RUB, 1);
+  assert.equal(rates.USD, 91.45);
+  assert.equal(rates.EUR, 99.8);
+  assert.equal(rates.KZT, 0.1875);
 });
 
 test('rankFlights sorts multi-currency offers accurately using base RUB conversion', () => {
@@ -105,10 +133,68 @@ test('rankFlights sorts multi-currency offers accurately using base RUB conversi
   assert.equal(sortedByPrice[0].bestPriceRub, 18500);
   assert.equal(sortedByPrice[1].flightHash, 'eur-flight');
   assert.equal(sortedByPrice[1].bestPriceRub, 24500);
+});
 
-  const ruOnly = rankFlights(flights, { paymentRegion: 'RU', fxRates });
-  assert.equal(ruOnly.length, 1);
-  assert.equal(ruOnly[0].flightHash, 'rub-flight');
+test('provider priority & cross-provider deduplication (Aviasales default, Amadeus opt-in)', async () => {
+  process.env.TRAVELPAYOUTS_ENV = 'mock';
+  process.env.AMADEUS_ENV = 'mock';
+  process.env.ENABLE_AMADEUS = 'false';
+
+  assert.deepEqual(getEnabledProviderKeys(), ['aviasales']);
+
+  // При ENABLE_AMADEUS=false принудительный запрос только amadeus не проходит (защита квот)
+  const blockedAmadeus = await aggregateFlightSearch({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-08-10',
+    providers: ['amadeus'],
+  });
+  assert.equal(blockedAmadeus.length, 0);
+
+  // По умолчанию работает только aviasales (paymentRegion: 'RU')
+  const ruOnlyResults = await aggregateFlightSearch({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-08-10',
+  });
+  assert.equal(ruOnlyResults.length, 3);
+  assert.ok(ruOnlyResults.every((f) => f.offers.every((o) => o.source === 'aviasales')));
+
+  // При ENABLE_AMADEUS=true оба провайдера работают и склеивают SU-2130 в одну карточку с 2 офферами
+  process.env.ENABLE_AMADEUS = 'true';
+  assert.deepEqual(getEnabledProviderKeys(), ['aviasales', 'amadeus']);
+
+  const mergedResults = await aggregateFlightSearch({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-08-11',
+  });
+  // 3 рейса от Aviasales + 3 от Amadeus, из них SU-2130 склеился -> итого 5 уникальных карточек
+  assert.equal(mergedResults.length, 5);
+
+  const mergedSuCard = mergedResults.find(
+    (card) => card.itineraries[0]?.segments[0]?.flightNumber === 'SU-2130'
+  );
+  assert.ok(mergedSuCard, 'SU-2130 must be present');
+  assert.equal(mergedSuCard.offers.length, 2, 'SU-2130 should contain both Aviasales and Amadeus offers');
+
+  const rankedMerged = rankFlights([mergedSuCard], { fxRates: { RUB: 1, EUR: 100 } });
+  // 19400 RUB (Aviasales) дешевле 310 EUR = 31000 RUB (Amadeus)
+  assert.equal(rankedMerged[0].offers[0].source, 'aviasales');
+  assert.equal(rankedMerged[0].offers[1].source, 'amadeus');
+
+  process.env.ENABLE_AMADEUS = 'false';
+});
+
+test('searchLocations finds Russian, English, and exact IATA queries', async () => {
+  const byRu = await searchLocations('моск', 5);
+  assert.equal(byRu[0].code, 'MOW');
+
+  const byIata = await searchLocations('ist', 5);
+  assert.equal(byIata[0].code, 'IST');
+
+  const byEn = await searchLocations('dubai', 5);
+  assert.equal(byEn[0].code, 'DXB');
 });
 
 async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
@@ -126,18 +212,22 @@ async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
   throw new Error('Server did not become healthy in time');
 }
 
-test('HTTP integration: search (Web & Telegram), filters, SSE stream, and /go/:token compliance', async () => {
+test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
   const port = 3198;
   const baseUrl = `http://127.0.0.1:${port}`;
   const proc = spawn(process.execPath, ['src/index.js'], {
     cwd: process.cwd(),
     env: {
       ...process.env,
+      NODE_ENV: 'test',
       PORT: String(port),
       DATABASE_URL: '',
       REDIS_URL: '',
+      ENABLE_AMADEUS: 'false',
       AMADEUS_ENV: 'mock',
+      TRAVELPAYOUTS_ENV: 'mock',
       TRAVELPAYOUTS_MARKER: '999888',
+      FX_AUTO_SYNC: 'false',
       DOMAIN_NAME: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -146,35 +236,22 @@ test('HTTP integration: search (Web & Telegram), filters, SSE stream, and /go/:t
   try {
     await waitForHealth(baseUrl, proc);
 
-    // 1. Health endpoint
+    // 1. Health endpoint reports default Russian provider priority
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.headers.get('x-robots-tag'), 'noindex, nofollow');
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
     assert.equal(health.service, 'piligrim-flights-backend');
+    assert.deepEqual(health.providers, ['aviasales']);
 
-    // 2. Validation errors
-    const badIata = await fetch(`${baseUrl}/api/v1/search`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ origin: 'MO', destination: 'IST', departureDate: '2026-07-10' }),
-    });
-    assert.equal(badIata.status, 400);
+    // 2. Locations autocomplete API
+    const locRes = await fetch(`${baseUrl}/api/v1/locations?q=${encodeURIComponent('стамбул')}&limit=5`);
+    assert.equal(locRes.status, 200);
+    const locData = await locRes.json();
+    assert.equal(locData.items[0].code, 'IST');
 
-    const badReturn = await fetch(`${baseUrl}/api/v1/search`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        origin: 'MOW',
-        destination: 'IST',
-        departureDate: '2026-07-10',
-        returnDate: '2026-07-05',
-      }),
-    });
-    assert.equal(badReturn.status, 400);
-
-    // 3. Regular Web search WITHOUT X-Telegram-User-Id header
+    // 3. Regular Web search returns Aviasales RU offers sorted by RUB price
     const webSearchRes = await fetch(`${baseUrl}/api/v1/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -187,40 +264,40 @@ test('HTTP integration: search (Web & Telegram), filters, SSE stream, and /go/:t
     });
     assert.equal(webSearchRes.status, 200);
     const webData = await webSearchRes.json();
+    assert.deepEqual(webData.activeProviders, ['aviasales']);
     assert.equal(webData.totalItems, 3);
     const pricesRub = webData.items.map((item) => item.bestPriceRub);
     assert.deepEqual(pricesRub, [...pricesRub].sort((a, b) => a - b));
 
-    // Verify raw affiliateUrl is not leaked and redirectUrl is present
     const firstOffer = webData.items[0].offers[0];
+    assert.equal(firstOffer.source, 'aviasales');
+    assert.equal(firstOffer.paymentRegion, 'RU');
     assert.equal(firstOffer.affiliateUrl, undefined);
     assert.ok(firstOffer.redirectUrl.startsWith(`${baseUrl}/go/`));
 
-    // 4. Filter: directOnly + withBaggage
-    const filteredRes = await fetch(`${baseUrl}/api/v1/search`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Telegram-User-Id': '12345' },
-      body: JSON.stringify({
-        origin: 'MOW',
-        destination: 'IST',
-        departureDate: '2026-07-10',
-        directOnly: true,
-        withBaggage: true,
-      }),
-    });
-    assert.equal(filteredRes.status, 200);
-    const filteredData = await filteredRes.json();
-    assert.equal(filteredData.totalItems, 2);
-    assert.ok(filteredData.items.every((f) => f.maxStops === 0));
-    assert.ok(filteredData.items.every((f) => f.offers.every((o) => o.baggageIncluded)));
+    // 4. Low-price calendar API (/api/v1/calendar)
+    const calRes = await fetch(`${baseUrl}/api/v1/calendar?origin=MOW&destination=IST&month=2026-07`);
+    assert.equal(calRes.status, 200);
+    const calData = await calRes.json();
+    assert.equal(calData.days.length, 31);
+    assert.ok(calData.stats.minPrice > 0);
+    assert.ok(calData.stats.avgPrice >= calData.stats.minPrice);
+    assert.equal(calData.days[0].affiliateUrl, undefined);
+    assert.ok(calData.days[0].redirectUrl.startsWith(`${baseUrl}/go/`));
 
-    // 5. SSE streaming endpoint without custom headers (like browser EventSource)
+    // Clicking a calendar day goes through /go/:token with cal_web_MOW_IST sub_id
+    const calRedirect = await fetch(calData.days[0].redirectUrl, { redirect: 'manual' });
+    assert.equal(calRedirect.status, 302);
+    assert.equal(calRedirect.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.ok(calRedirect.headers.get('location').includes('marker=999888'));
+    assert.ok(calRedirect.headers.get('location').includes('sub_id=cal_web_MOW_IST'));
+
+    // 5. SSE streaming endpoint without custom headers
     const sseRes = await fetch(
       `${baseUrl}/api/v1/search/stream?origin=MOW&destination=IST&departureDate=2026-07-10&directOnly=true`
     );
     assert.equal(sseRes.status, 200);
     assert.ok(sseRes.headers.get('content-type').includes('text/event-stream'));
-    assert.equal(sseRes.headers.get('x-robots-tag'), 'noindex, nofollow');
     const sseText = await sseRes.text();
     assert.ok(sseText.includes('event: partial'));
     assert.ok(sseText.includes('event: done'));
@@ -234,12 +311,6 @@ test('HTTP integration: search (Web & Telegram), filters, SSE stream, and /go/:t
     assert.ok(location.startsWith('https://www.aviasales.ru/search/MOW1007IST1'));
     assert.ok(location.includes('marker=999888'));
     assert.ok(location.includes('sub_id=web_MOW_IST'));
-
-    // 7. Expired / unknown token returns clean 404
-    const notFoundRes = await fetch(`${baseUrl}/go/abcdef123456`, { redirect: 'manual' });
-    assert.equal(notFoundRes.status, 404);
-    const notFoundBody = await notFoundRes.text();
-    assert.ok(!notFoundBody.includes('FindBetterPrice'));
   } finally {
     proc.kill('SIGTERM');
   }

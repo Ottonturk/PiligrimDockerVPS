@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
-import { aggregateFlightSearch } from '../services/searchAggregator.js';
+import { aggregateFlightSearch, getEnabledProviderKeys } from '../services/searchAggregator.js';
+import { getLiveFxRates } from '../services/currencyService.js';
 import { rankFlights } from '../services/rankingService.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
 
@@ -180,21 +181,25 @@ router.post('/', rateLimiter, async (req, res) => {
   upsertTelegramUser(req.actor, params.paymentRegion);
 
   try {
-    const rawFlights = await aggregateFlightSearch({
-      origin: params.origin,
-      destination: params.destination,
-      departureDate: params.departureDate,
-      returnDate: params.returnDate,
-      adults: params.adults,
-      travelClass: params.travelClass,
-      providers: params.providers,
-    });
+    const [rawFlights, fxRates] = await Promise.all([
+      aggregateFlightSearch({
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+        returnDate: params.returnDate,
+        adults: params.adults,
+        travelClass: params.travelClass,
+        providers: params.providers,
+      }),
+      getLiveFxRates(),
+    ]);
 
     const ranked = rankFlights(rawFlights, {
       sortBy: params.sortBy,
       directOnly: params.directOnly,
       withBaggage: params.withBaggage,
       paymentRegion: params.paymentRegion,
+      fxRates,
     });
 
     const total = ranked.length;
@@ -220,6 +225,7 @@ router.post('/', rateLimiter, async (req, res) => {
         adults: params.adults,
         travelClass: params.travelClass,
       },
+      activeProviders: getEnabledProviderKeys(),
       page: safePage,
       pageSize: params.pageSize,
       totalPages,
@@ -258,6 +264,7 @@ router.get('/stream', rateLimiter, async (req, res) => {
   const domain = (process.env.DOMAIN_NAME || config.domainName).replace(/\/$/, '');
 
   try {
+    const fxRates = await getLiveFxRates();
     const finalRaw = await aggregateFlightSearch(
       {
         origin: params.origin,
@@ -275,6 +282,7 @@ router.get('/stream', rateLimiter, async (req, res) => {
           directOnly: params.directOnly,
           withBaggage: params.withBaggage,
           paymentRegion: params.paymentRegion,
+          fxRates,
         }).slice(0, params.pageSize);
 
         const wrapped = await attachRedirectTokens(rankedPartial, {
@@ -302,6 +310,7 @@ router.get('/stream', rateLimiter, async (req, res) => {
         directOnly: params.directOnly,
         withBaggage: params.withBaggage,
         paymentRegion: params.paymentRegion,
+        fxRates,
       }).length;
 
       res.write(`event: done\ndata: ${JSON.stringify({ totalItems: totalRanked })}\n\n`);

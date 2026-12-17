@@ -21,13 +21,17 @@ def wait_for_server(url, proc, timeout=10.0):
     raise TimeoutError(f"Server did not start within {timeout}s")
 
 
-def test_backend_flight_search_sse_and_redirect():
+def test_backend_flight_search_calendar_locations_and_redirect():
     env = os.environ.copy()
+    env["NODE_ENV"] = "test"
     env["PORT"] = "3099"
     env["DATABASE_URL"] = ""
     env["REDIS_URL"] = ""
+    env["ENABLE_AMADEUS"] = "false"
     env["AMADEUS_ENV"] = "mock"
+    env["TRAVELPAYOUTS_ENV"] = "mock"
     env["TRAVELPAYOUTS_MARKER"] = "555777"
+    env["FX_AUTO_SYNC"] = "false"
     env["DOMAIN_NAME"] = "http://localhost:3099"
 
     proc = subprocess.Popen(
@@ -41,15 +45,21 @@ def test_backend_flight_search_sse_and_redirect():
     try:
         wait_for_server(f"{base_url}/api/health", proc)
 
-        # 1. Проверка health и noindex на API
+        # 1. Проверка health, noindex и приоритета российских провайдеров
         health_resp = requests.get(f"{base_url}/api/health", timeout=5)
         assert health_resp.status_code == 200
         assert health_resp.headers.get("X-Robots-Tag") == "noindex, nofollow"
         health = health_resp.json()
         assert health["status"] == "ok"
         assert health["service"] == "piligrim-flights-backend"
+        assert health["providers"] == ["aviasales"]
 
-        # 2. Проверка валидации некорректного IATA и дат
+        # 2. Автокомплит городов и аэропортов (/api/v1/locations)
+        loc_resp = requests.get(f"{base_url}/api/v1/locations", params={"q": "моск", "limit": 5}, timeout=5)
+        assert loc_resp.status_code == 200
+        assert loc_resp.json()["items"][0]["code"] == "MOW"
+
+        # 3. Валидация некорректного IATA и дат
         bad_resp = requests.post(
             f"{base_url}/api/v1/search",
             json={"origin": "MO", "destination": "IST", "departureDate": "2026-07-15"},
@@ -69,7 +79,7 @@ def test_backend_flight_search_sse_and_redirect():
         )
         assert bad_return.status_code == 400
 
-        # 3. Поиск без заголовка X-Telegram-User-Id (Web-пользователь) + сортировка по цене
+        # 4. Поиск (Web-пользователь без X-Telegram-User-Id) — выдача Aviasales RU
         search_resp = requests.post(
             f"{base_url}/api/v1/search",
             json={
@@ -82,12 +92,15 @@ def test_backend_flight_search_sse_and_redirect():
         )
         assert search_resp.status_code == 200
         data = search_resp.json()
+        assert data["activeProviders"] == ["aviasales"]
         items = data["items"]
         assert len(items) == 3
         prices = [item["bestPriceRub"] for item in items]
         assert prices == sorted(prices)
+        assert items[0]["offers"][0]["source"] == "aviasales"
+        assert items[0]["offers"][0]["paymentRegion"] == "RU"
 
-        # 4. Фильтрация: прямые + с багажом (с Telegram-заголовком)
+        # 5. Фильтрация: прямые + с багажом (с Telegram-заголовком)
         filtered_resp = requests.post(
             f"{base_url}/api/v1/search",
             headers={"X-Telegram-User-Id": "12345"},
@@ -102,10 +115,25 @@ def test_backend_flight_search_sse_and_redirect():
         )
         assert filtered_resp.status_code == 200
         filtered_items = filtered_resp.json()["items"]
-        assert len(filtered_items) == 2
-        assert all(item["maxStops"] == 0 for item in filtered_items)
+        assert len(filtered_items) == 1
+        assert filtered_items[0]["maxStops"] == 0
 
-        # 5. Проверка SSE-стриминга (/api/v1/search/stream)
+        # 6. Календарь низких цен (/api/v1/calendar) + трекер /go/:token
+        cal_resp = requests.get(
+            f"{base_url}/api/v1/calendar",
+            params={"origin": "MOW", "destination": "IST", "month": "2026-07"},
+            timeout=5,
+        )
+        assert cal_resp.status_code == 200
+        cal_data = cal_resp.json()
+        assert len(cal_data["days"]) == 31
+        assert cal_data["stats"]["minPrice"] > 0
+        cal_token = cal_data["days"][0]["redirectUrl"].split("/go/")[1]
+        cal_redir = requests.get(f"{base_url}/go/{cal_token}", allow_redirects=False, timeout=5)
+        assert cal_redir.status_code == 302
+        assert "sub_id=cal_web_MOW_IST" in cal_redir.headers["Location"]
+
+        # 7. Проверка SSE-стриминга (/api/v1/search/stream)
         sse_resp = requests.get(
             f"{base_url}/api/v1/search/stream",
             params={
@@ -121,7 +149,7 @@ def test_backend_flight_search_sse_and_redirect():
         assert "event: partial" in sse_resp.text
         assert "event: done" in sse_resp.text
 
-        # 6. Проверка 302-редиректа по токену /go/:token и заголовков безопасности
+        # 8. Проверка 302-редиректа по токену /go/:token и заголовков безопасности
         first_offer = items[0]["offers"][0]
         assert "affiliateUrl" not in first_offer
         token = first_offer["redirectUrl"].split("/go/")[1]
@@ -134,7 +162,7 @@ def test_backend_flight_search_sse_and_redirect():
         assert "marker=555777" in location
         assert "sub_id=web_MOW_IST" in location
 
-        # 7. Проверка 404 на несуществующий токен
+        # 9. Проверка 404 на несуществующий токен
         missing = requests.get(f"{base_url}/go/abcdef123456", allow_redirects=False, timeout=5)
         assert missing.status_code == 404
         assert "FindBetterPrice" not in missing.text
