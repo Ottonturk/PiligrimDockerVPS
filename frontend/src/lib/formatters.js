@@ -1,13 +1,17 @@
-function normalizeSiteUrl(raw) {
+export function normalizeSiteUrl(raw) {
   const cleaned = String(raw || '').trim().replace(/\/$/, '');
-  if (!cleaned) return 'http://localhost:8081';
+  if (!cleaned) return 'https://piligrim.io';
   if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) return cleaned;
-  return `http://${cleaned}`;
+  return `https://${cleaned}`;
+}
+
+export function getRuntimeSiteUrl() {
+  return normalizeSiteUrl(process.env.DOMAIN_NAME || process.env.NEXT_PUBLIC_SITE_URL);
 }
 
 export const SITE_CONFIG = {
   brandName: process.env.NEXT_PUBLIC_BRAND_NAME || 'Piligrim Flights',
-  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'support@piligrim-flights.ru',
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'support@piligrim.io',
   siteUrl: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL),
 };
 
