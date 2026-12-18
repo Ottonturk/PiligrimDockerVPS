@@ -3,6 +3,7 @@ import { config } from './config/env.js';
 import { checkDb, initDb, pool } from './db/pool.js';
 import { connectRedis, redis } from './db/redis.js';
 import { getEnabledProviderKeys } from './services/searchAggregator.js';
+import { isTravelpayoutsMockMode } from './adapters/travelpayoutsAdapter.js';
 import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
@@ -35,6 +36,7 @@ app.get('/api/health', async (_req, res) => {
     status: 'ok',
     service: 'piligrim-flights-backend',
     providers: getEnabledProviderKeys(),
+    travelpayoutsMode: isTravelpayoutsMockMode() ? 'mock' : 'live',
     db: dbOk,
     redis: redisOk,
     timestamp: new Date().toISOString(),

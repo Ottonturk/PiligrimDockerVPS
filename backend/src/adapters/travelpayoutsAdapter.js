@@ -47,8 +47,10 @@ export function getAirlineName(code) {
 }
 
 /**
- * Формирование партнёрской ссылки Aviasales из поля `link` Data API v3
- * с обязательной простановкой `marker` и опционального `trs`.
+ * Формирование партнёрской ссылки Aviasales из поля `link` Data API v3:
+ * - если заданы `TRAVELPAYOUTS_MARKER` и `TRAVELPAYOUTS_TRS`, оборачиваем в официальный
+ *   роутер `https://tp.media/r?marker=...&trs=...&p=4114&u=...` (полная атрибуция по проекту и sub_id);
+ * - если задан только `TRAVELPAYOUTS_MARKER`, отдаём прямую ссылку `https://www.aviasales.ru/...?marker=...`.
  */
 export function buildAviasalesAffiliateUrl(rawLink, fallbackSlug = '') {
   let target;
@@ -66,22 +68,44 @@ export function buildAviasalesAffiliateUrl(rawLink, fallbackSlug = '') {
 
   const marker = (process.env.TRAVELPAYOUTS_MARKER || config.travelpayouts.marker || '').trim();
   const trs = (process.env.TRAVELPAYOUTS_TRS || config.travelpayouts.trs || '').trim();
+  const programId = (process.env.TRAVELPAYOUTS_AVIASALES_PROGRAM_ID || '4114').trim();
+
+  if (marker && trs) {
+    const tpUrl = new URL('https://tp.media/r');
+    tpUrl.searchParams.set('marker', marker);
+    tpUrl.searchParams.set('trs', trs);
+    tpUrl.searchParams.set('p', programId);
+    tpUrl.searchParams.set('u', target.toString());
+    return tpUrl.toString();
+  }
 
   if (marker && !target.searchParams.has('marker')) {
     target.searchParams.set('marker', marker);
-  }
-  if (trs && !target.searchParams.has('trs')) {
-    target.searchParams.set('trs', trs);
   }
 
   return target.toString();
 }
 
-function estimateArrivalIso(departureAt, durationMin) {
+/**
+ * Рассчитывает время прилёта с сохранением исходного смещения часового пояса
+ * (например, '2026-07-15T13:00:00+03:00' + 200 мин -> '2026-07-15T16:20:00+03:00').
+ */
+export function estimateArrivalIso(departureAt, durationMin) {
   if (!departureAt || !durationMin) return null;
   const depDate = new Date(departureAt);
   if (Number.isNaN(depDate.getTime())) return null;
-  return new Date(depDate.getTime() + Number(durationMin) * 60_000).toISOString();
+
+  const arrivalMs = depDate.getTime() + Number(durationMin) * 60_000;
+  const offsetMatch = String(departureAt).match(/([+-])(\d{2}):(\d{2})$/);
+  if (!offsetMatch) {
+    return new Date(arrivalMs).toISOString();
+  }
+
+  const sign = offsetMatch[1] === '-' ? -1 : 1;
+  const offsetMinutes = sign * (parseInt(offsetMatch[2], 10) * 60 + parseInt(offsetMatch[3], 10));
+  const shifted = new Date(arrivalMs + offsetMinutes * 60_000);
+  const isoLocal = shifted.toISOString().slice(0, 19);
+  return `${isoLocal}${offsetMatch[0]}`;
 }
 
 function makeFallbackSlug({ origin, destination, departureDate, returnDate = null, adults = 1 }) {
@@ -272,6 +296,7 @@ export async function searchTravelpayoutsFlights({
     unique: 'false',
     sorting: 'price',
     direct: 'false',
+    market: 'ru',
     currency: String(currencyCode || 'rub').toLowerCase(),
     limit: '30',
     page: '1',
@@ -361,7 +386,8 @@ export async function getCalendarPrices({
   const o = String(origin).toUpperCase();
   const d = String(destination).toUpperCase();
   const cur = String(currencyCode || 'RUB').toUpperCase();
-  const cacheKey = `tp:calendar:v1:${o}:${d}:${month}:${direct ? 'direct' : 'all'}:${cur}`;
+  const mode = isTravelpayoutsMockMode() ? 'mock' : 'live';
+  const cacheKey = `tp:calendar:v2:${mode}:${o}:${d}:${month}:${direct ? 'direct' : 'all'}:${cur}`;
 
   const cached = await redis.get(cacheKey);
   if (cached) {
@@ -382,6 +408,7 @@ export async function getCalendarPrices({
       destination: d,
       departure_at: month,
       group_by: 'departure_at',
+      market: 'ru',
       currency: cur.toLowerCase(),
       direct: direct ? 'true' : 'false',
       token,

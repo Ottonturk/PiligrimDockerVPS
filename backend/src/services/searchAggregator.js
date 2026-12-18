@@ -1,5 +1,5 @@
 import { redis } from '../db/redis.js';
-import { searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
+import { isTravelpayoutsMockMode, searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
 import { searchAmadeusFlights } from '../adapters/amadeusAdapter.js';
 // По мере подключения российских агрегаторов добавьте сюда:
 // import { searchYandexFlights } from '../adapters/yandexTravelAdapter.js';
@@ -32,9 +32,16 @@ function buildCacheKey({ origin, destination, departureDate, returnDate, adults,
   const ret = returnDate ? String(returnDate).trim() : 'ow';
   const pax = Number(adults) || 1;
   const cls = String(travelClass || 'ECONOMY').toUpperCase();
-  const providersStr = [...activeProviders].sort().join(',');
+  const providersStr = [...activeProviders]
+    .sort()
+    .map((p) => {
+      if (p === 'aviasales') return `aviasales:${isTravelpayoutsMockMode() ? 'mock' : 'live'}`;
+      if (p === 'amadeus') return `amadeus:${(process.env.AMADEUS_ENV || 'mock').toLowerCase()}`;
+      return p;
+    })
+    .join(',');
 
-  return `flights:v2:${providersStr}:${o}:${d}:${departureDate}:${ret}:${pax}:${cls}`;
+  return `flights:v3:${providersStr}:${o}:${d}:${departureDate}:${ret}:${pax}:${cls}`;
 }
 
 /**
