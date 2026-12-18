@@ -64,6 +64,15 @@ export function parseDateToken(token, referenceDate = new Date()) {
 }
 
 /**
+ * Определяет, похож ли токен на дату (даже с ошибкой вроде 2027-13-13 или 32.01),
+ * чтобы не склеивать ошибочную дату с названием города.
+ */
+export function looksLikeDateToken(token = '') {
+  const raw = String(token || '').trim();
+  return /^\d{4}-\d{1,2}-\d{1,2}$/.test(raw) || /^\d{1,2}\.\d{1,2}(?:\.\d{2,4})?$/.test(raw);
+}
+
+/**
  * Разбирает текст поиска рейса на { originToken, destinationToken, departureDate, returnDate }
  */
 export function parseFlightSearchText(text = '', referenceDate = new Date()) {
@@ -82,6 +91,8 @@ export function parseFlightSearchText(text = '', referenceDate = new Date()) {
     const parsedDate = parseDateToken(tok, referenceDate);
     if (parsedDate) {
       dates.push(parsedDate);
+    } else if (looksLikeDateToken(tok)) {
+      return { error: 'invalid_date', badToken: tok };
     } else {
       placeTokens.push(tok);
     }
@@ -126,6 +137,9 @@ export function parseAlertCommandText(text = '', referenceDate = new Date()) {
     if (parsedDate && !departureDate) {
       departureDate = parsedDate;
       continue;
+    }
+    if (looksLikeDateToken(tok)) {
+      return { error: 'invalid_date', badToken: tok };
     }
     if (/^\d{3,7}$/.test(tok)) {
       targetPriceRub = Number(tok);

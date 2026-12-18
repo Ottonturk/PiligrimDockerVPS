@@ -41,6 +41,21 @@ function escapeHtml(text = '') {
     .replace(/>/g, '&gt;');
 }
 
+function isMessageNotModifiedError(err) {
+  const msg = `${err?.description || ''} ${err?.message || ''}`.toLowerCase();
+  return msg.includes('message is not modified');
+}
+
+async function safeEditMessageText(ctx, text, options) {
+  try {
+    await ctx.editMessageText(text, options);
+  } catch (err) {
+    if (!isMessageNotModifiedError(err)) {
+      throw err;
+    }
+  }
+}
+
 function formatRub(val) {
   return `${Math.round(Number(val) || 0).toLocaleString('ru-RU')} ₽`;
 }
@@ -200,7 +215,7 @@ async function runFlightSearch(ctx, { editMessage = false } = {}) {
     });
 
     if (editMessage) {
-      await ctx.editMessageText(text, {
+      await safeEditMessageText(ctx, text, {
         parse_mode: 'HTML',
         link_preview_options: { is_disabled: true },
         reply_markup: keyboard,
@@ -233,7 +248,7 @@ async function openAlertsCabinet(ctx, { editMessage = false } = {}) {
     const keyboard = buildAlertsCabinetKeyboard(items);
 
     if (editMessage) {
-      await ctx.editMessageText(text, {
+      await safeEditMessageText(ctx, text, {
         parse_mode: 'HTML',
         reply_markup: keyboard,
       });
@@ -275,9 +290,13 @@ export async function handleAlertsCommand(ctx) {
 
 export async function handleAlertCommand(ctx) {
   const parsed = parseAlertCommandText(ctx.message?.text || '');
-  if (!parsed) {
+  if (!parsed || parsed.error === 'invalid_date') {
+    const prefix =
+      parsed?.error === 'invalid_date'
+        ? `⚠️ Некорректная дата <code>${escapeHtml(parsed.badToken)}</code>.\n\n`
+        : '';
     return ctx.reply(
-      `🔔 Укажите маршрут, дату и целевую цену в рублях:\n` +
+      `${prefix}🔔 Укажите маршрут, дату и целевую цену в рублях:\n` +
         `<code>/alert MOW IST 2026-07-15 15000</code>\n` +
         `или\n` +
         `<code>/alert Москва Сочи 20.07 12000</code>`,
@@ -380,9 +399,13 @@ export async function handleTextSearch(ctx) {
   }
 
   const parsed = parseFlightSearchText(rawText);
-  if (!parsed) {
+  if (!parsed || parsed.error === 'invalid_date') {
+    const prefix =
+      parsed?.error === 'invalid_date'
+        ? `⚠️ Некорректная дата <code>${escapeHtml(parsed.badToken)}</code>.\n\n`
+        : '';
     return ctx.reply(
-      `🔎 Напишите два города или IATA-кода (и опционально дату), например:\n` +
+      `${prefix}🔎 Напишите два города или IATA-кода (и опционально корректную дату), например:\n` +
         `• <code>Москва Стамбул 15.07</code>\n` +
         `• <code>MOW AER 2026-07-20</code>`,
       { parse_mode: 'HTML', reply_markup: buildHomeKeyboard() }
@@ -417,7 +440,7 @@ export async function handleCallback(ctx) {
 
   if (action === 'go:home') {
     ctx.session.awaitingAlertPrice = false;
-    await ctx.editMessageText(getHomeText(), {
+    await safeEditMessageText(ctx, getHomeText(), {
       parse_mode: 'HTML',
       reply_markup: buildHomeKeyboard(),
     });
@@ -426,7 +449,7 @@ export async function handleCallback(ctx) {
 
   if (action === 'alerts:cabinet') {
     await openAlertsCabinet(ctx, { editMessage: true });
-    return ctx.answerCallbackQuery('Личный кабинет подписок');
+    return ctx.answerCallbackQuery('Список подписок актуален');
   }
 
   if (action === 'alert:new_help') {

@@ -39,6 +39,10 @@ test('parseFlightSearchText supports IATA codes, Russian cities, and optional re
   });
 
   assert.equal(parseFlightSearchText('Москва', ref), null);
+  assert.deepEqual(parseFlightSearchText('MOW IST 2027-13-13', ref), {
+    error: 'invalid_date',
+    badToken: '2027-13-13',
+  });
 });
 
 test('parseAlertCommandText parses route, date, and target RUB price', () => {
@@ -60,6 +64,14 @@ test('parseAlertCommandText parses route, date, and target RUB price', () => {
   });
 
   assert.equal(parseAlertCommandText('/alert MOW IST', ref), null);
+  assert.deepEqual(parseAlertCommandText('/alert MOW IST 2027-13-13 15000', ref), {
+    error: 'invalid_date',
+    badToken: '2027-13-13',
+  });
+  assert.deepEqual(parseAlertCommandText('/alert Москва Сочи 32.01 12000', ref), {
+    error: 'invalid_date',
+    badToken: '32.01',
+  });
 });
 
 test('keyboards expose Alerts Cabinet button and adapt WebApp vs URL button by protocol', () => {
