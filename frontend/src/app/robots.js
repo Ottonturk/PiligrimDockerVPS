@@ -1,6 +1,9 @@
-import { SITE_CONFIG } from '../lib/formatters.js';
+import { getRuntimeSiteUrl } from '../lib/formatters.js';
+
+export const dynamic = 'force-dynamic';
 
 export default function robots() {
+  const siteUrl = getRuntimeSiteUrl();
   return {
     rules: [
       {
@@ -9,6 +12,6 @@ export default function robots() {
         disallow: ['/go/', '/search', '/api/'],
       },
     ],
-    sitemap: `${SITE_CONFIG.siteUrl}/sitemap.xml`,
+    sitemap: `${siteUrl}/sitemap.xml`,
   };
 }

@@ -1,8 +1,10 @@
 import { CURATED_ROUTES } from '../lib/routesCatalog.js';
-import { SITE_CONFIG } from '../lib/formatters.js';
+import { getRuntimeSiteUrl } from '../lib/formatters.js';
+
+export const dynamic = 'force-dynamic';
 
 export default function sitemap() {
-  const baseUrl = SITE_CONFIG.siteUrl;
+  const baseUrl = getRuntimeSiteUrl();
   const now = new Date();
 
   const staticPages = [

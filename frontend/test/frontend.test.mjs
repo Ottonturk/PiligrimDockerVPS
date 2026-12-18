@@ -8,6 +8,7 @@ import {
   formatShortDate,
   formatTime,
   getStopsLabel,
+  normalizeSiteUrl,
 } from '../src/lib/formatters.js';
 
 test('curated routes catalog has valid unique slugs and FAQ content', () => {
@@ -42,4 +43,7 @@ test('formatters render Russian prices, durations, dates, and stops cleanly', ()
   assert.equal(formatMonthTitle('2026-07'), 'Июль 2026');
   assert.equal(getStopsLabel(0), 'Прямой');
   assert.equal(getStopsLabel(1), '1 пересадка');
+  assert.equal(normalizeSiteUrl(''), 'https://piligrim.io');
+  assert.equal(normalizeSiteUrl('piligrim.io/'), 'https://piligrim.io');
+  assert.equal(normalizeSiteUrl('https://piligrim.io/'), 'https://piligrim.io');
 });

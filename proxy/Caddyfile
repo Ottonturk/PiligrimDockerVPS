@@ -1,5 +1,17 @@
-:80 {
+www.piligrim.io {
+	redir https://piligrim.io{uri} permanent
+}
+
+piligrim.io {
 	encode zstd gzip
+
+	# Безопасные заголовки без X-Frame-Options: DENY (чтобы не блокировать Telegram Mini App)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
 
 	# 1. Стриминг живого поиска (SSE) — отключаем буферизацию, чтобы билеты появлялись сразу
 	handle /api/v1/search/stream* {
