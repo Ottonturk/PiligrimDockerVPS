@@ -1,19 +1,37 @@
-import { searchProducts, getHealth, getAdminStats } from './backendClient.js';
-import { buildSearchKeyboard, buildHomeKeyboard } from './keyboards.js';
+import {
+  createAlert,
+  deleteAlert,
+  getAdminStats,
+  getHealth,
+  listAlerts,
+  resolveLocationIata,
+  searchFlights,
+} from './backendClient.js';
+import {
+  buildAlertsCabinetKeyboard,
+  buildHomeKeyboard,
+  buildSearchKeyboard,
+} from './keyboards.js';
+import {
+  formatMinutesRu,
+  formatShortRuDate,
+  getDefaultDateIso,
+  parseAlertCommandText,
+  parseFlightSearchText,
+} from './queryParser.js';
 
-const SORT_NAMES = {
-  smart_score: '🔥 Оптимальный выбор',
+const BOT_HANDLE = `@${(process.env.BOT_USERNAME || 'PilgrimTravel_bot').replace(/^@/, '')}`;
+
+const SORT_LABELS = {
+  smart_score: '🔥 Оптимальные',
   price_asc: '💰 Сначала дешевле',
-  rating_desc: '⭐ По высокому рейтингу',
-  reviews_desc: '💬 По количеству отзывов',
-  newest: '🆕 Новинки',
+  duration_asc: '⚡ Сначала быстрее',
 };
 
-const MARKET_LABELS = {
-  aliexpress_ru: 'AliExpress RU',
-  aliexpress_global: 'AliExpress Global',
-  yandex: 'Яндекс Маркет',
-  ozon: 'Ozon',
+const SOURCE_LABELS = {
+  aviasales: 'Aviasales (РФ)',
+  amadeus: 'Amadeus GDS',
+  yandex: 'Яндекс Путешествия',
 };
 
 function escapeHtml(text = '') {
@@ -23,153 +41,302 @@ function escapeHtml(text = '') {
     .replace(/>/g, '&gt;');
 }
 
-function getHomeText(region, statusLine = '') {
-  const regionDesc =
-    region === 'GLOBAL'
-      ? '🌐 <b>Global</b> (международный поиск AliExpress)'
-      : '🇷🇺 <b>РФ / СНГ</b> (AliExpress RU + Яндекс Маркет + Ozon)';
+function formatRub(val) {
+  return `${Math.round(Number(val) || 0).toLocaleString('ru-RU')} ₽`;
+}
 
+function formatOfferPrice(offer) {
+  const num = Math.round(Number(offer.priceOriginal) || 0).toLocaleString('ru-RU');
+  const cur = String(offer.currency || 'RUB').toUpperCase();
+  if (cur === 'RUB') return `${num} ₽`;
+  if (cur === 'EUR') return `${num} €`;
+  if (cur === 'USD') return `${num} $`;
+  return `${num} ${cur}`;
+}
+
+function formatTimeFromIso(iso = '') {
+  const match = String(iso).match(/T(\d{2}:\d{2})/);
+  return match ? match[1] : '—';
+}
+
+function getHomeText(statusLine = '') {
   return (
-    `🏠 <b>Главное меню поиска @FindBetterPrice_bot</b>\n\n` +
-    `Текущий регион: ${regionDesc}\n` +
-    `🔎 <b>Напишите название товара</b> в чат или выберите быстрый пример ниже:` +
+    `✈ <b>${escapeHtml(BOT_HANDLE)} — поиск и сравнение авиабилетов</b>\n\n` +
+    `Мы сравниваем тарифы авиакомпаний и партнёрских касс без наценок и комиссий.\n\n` +
+    `🔎 <b>Как найти билеты:</b> напишите маршрут и дату в чат:\n` +
+    `• <code>Москва Стамбул 15.07</code>\n` +
+    `• <code>MOW AER 2026-07-20</code>\n` +
+    `• <code>Москва Дубай</code> (поиск на +14 дней)\n\n` +
+    `🔔 <b>Следить за ценой:</b> нажмите «Личный кабинет подписок» или отправьте\n` +
+    `<code>/alert MOW IST 2026-07-15 15000</code>` +
     statusLine
   );
 }
 
-function formatProductList(data, sessionState) {
-  const { query, region, page, totalPages, totalItems, items } = data;
-  const sortLabel = SORT_NAMES[sessionState.sortBy] || SORT_NAMES.smart_score;
-  const regionBadge = region === 'GLOBAL' ? '🌐 Global' : '🇷🇺 РФ';
+function formatFlightResults(data, sessionState) {
+  const { query, page, totalPages, totalItems, items } = data;
+  const sortLabel = SORT_LABELS[sessionState.sortBy] || SORT_LABELS.smart_score;
+  const dateLabel = formatShortRuDate(query.departureDate);
+  const filters = [];
+  if (sessionState.directOnly) filters.push('прямые');
+  if (sessionState.withBaggage) filters.push('с багажом');
+  if (sessionState.paymentRegion === 'RU') filters.push('карты РФ');
+
+  const filterLine = filters.length > 0 ? ` | Фильтры: ${filters.join(', ')}` : '';
 
   if (!items || items.length === 0) {
     return (
-      `🔍 По запросу <b>«${escapeHtml(query)}»</b> (${regionBadge}) ничего не найдено.\n` +
-      `Попробуйте включить больше площадок, изменить запрос или отключить фильтр «Официальные».`
+      `🔍 По маршруту <b>${escapeHtml(query.origin)} → ${escapeHtml(query.destination)}</b> (${dateLabel}) рейсы не найдены.\n` +
+      `Попробуйте отключить часть фильтров или выбрать другую дату.`
     );
   }
 
   const lines = [
-    `🛒 <b>Результаты:</b> «${escapeHtml(query)}» (${regionBadge})`,
-    `📊 Сортировка: ${sortLabel} | Найдено: <b>${totalItems}</b>`,
+    `✈ <b>${escapeHtml(query.origin)} → ${escapeHtml(query.destination)}</b> · ${dateLabel}`,
+    `📊 ${sortLabel}${filterLine} | Найдено: <b>${totalItems}</b>`,
     '',
   ];
 
-  items.forEach((item, index) => {
-    const num = (page - 1) * 4 + index + 1;
-    const badge = item.isOfficialStore ? ' ✅ <i>Official</i>' : '';
-    const price = Number(item.priceRub).toLocaleString('ru-RU');
-    const marketName = MARKET_LABELS[item.marketplace] || item.marketplace;
+  items.forEach((flight, idx) => {
+    const num = (page - 1) * 4 + idx + 1;
+    const leg = flight.itineraries?.[0];
+    const firstSeg = leg?.segments?.[0];
+    const lastSeg = leg?.segments?.[leg.segments.length - 1];
+    const bestOffer = flight.offers?.[0];
+    if (!firstSeg || !lastSeg || !bestOffer) return;
+
+    const depTime = formatTimeFromIso(firstSeg.departureAt);
+    const arrTime = formatTimeFromIso(lastSeg.arrivalAt);
+    const stopsText = flight.maxStops === 0 ? 'Прямой' : `${flight.maxStops} перес.`;
+    const durText = formatMinutesRu(flight.totalDurationMin);
+    const bagText = bestOffer.baggageIncluded ? '🧳 с багажом' : 'без багажа';
+    const cardText = bestOffer.paymentRegion === 'RU' ? '💳 Карты РФ' : '🌐 Global';
+    const srcLabel = SOURCE_LABELS[bestOffer.source] || bestOffer.source;
 
     lines.push(
-      `<b>${num}. ${escapeHtml(item.title)}</b>\n` +
-        `💵 <b>${price} ₽</b> | ⭐ ${item.rating.toFixed(1)} (${item.reviewsCount} отз.)\n` +
-        `🏪 ${escapeHtml(item.sellerName)}${badge} • [<b>${marketName}</b>]\n` +
-        `👉 <a href="${item.redirectUrl}">Перейти к товару</a>\n`
+      `<b>${num}. ${escapeHtml(firstSeg.carrierName || firstSeg.carrierCode)}</b> (${escapeHtml(firstSeg.flightNumber)})\n` +
+        `🕒 ${depTime} ${escapeHtml(firstSeg.origin)} → ${arrTime} ${escapeHtml(lastSeg.destination)} · ${durText} · <i>${stopsText}</i>\n` +
+        `💵 <b>${formatOfferPrice(bestOffer)}</b> · ${bagText} · ${cardText}\n` +
+        `👉 <a href="${bestOffer.redirectUrl}">Перейти к билету (${escapeHtml(srcLabel)})</a>\n`
     );
   });
 
-  lines.push(`<i>Страница ${page} из ${totalPages}</i>`);
+  lines.push(
+    `<i>Страница ${page} из ${totalPages} · Мы не продаём билеты напрямую и не берём комиссию.</i>`
+  );
   return lines.join('\n');
 }
 
-async function sendMediaPreview(ctx, items) {
-  const withPhotos = items.filter((i) => i.imageUrl).slice(0, 3);
-  if (withPhotos.length === 0) return;
-
-  try {
-    const media = withPhotos.map((item, idx) => ({
-      type: 'photo',
-      media: item.imageUrl,
-      caption:
-        idx === 0
-          ? `📸 Топ-${withPhotos.length} товаров на странице:\n1. ${item.title.slice(0, 80)} — ${Number(item.priceRub).toLocaleString('ru-RU')} ₽`
-          : `${idx + 1}. ${item.title.slice(0, 80)} — ${Number(item.priceRub).toLocaleString('ru-RU')} ₽`,
-    }));
-    await ctx.replyWithMediaGroup(media);
-  } catch (err) {
-    console.warn('MediaGroup preview skipped:', err.message);
+function formatAlertsCabinetText(alerts = []) {
+  if (alerts.length === 0) {
+    return (
+      `🔔 <b>Личный кабинет подписок</b>\n\n` +
+      `У вас пока нет активных подписок на снижение цены.\n\n` +
+      `Чтобы создать подписку:\n` +
+      `1) Найдите любой маршрут и нажмите <b>«🔔 Следить за ценой»</b>, или\n` +
+      `2) Отправьте команду:\n<code>/alert MOW IST 2026-07-15 15000</code>`
+    );
   }
+
+  const lines = [
+    `🔔 <b>Личный кабинет подписок (${alerts.length})</b>`,
+    `Бот автоматически проверяет цены и пришлёт уведомление, когда билет станет дешевле указанного порога.`,
+    '',
+  ];
+
+  alerts.forEach((a, idx) => {
+    const lastInfo = a.lastPriceRub ? ` · последняя: ${formatRub(a.lastPriceRub)}` : '';
+    lines.push(
+      `<b>${idx + 1}. ${escapeHtml(a.origin)} → ${escapeHtml(a.destination)}</b> (${formatShortRuDate(a.departureDate)})\n` +
+        `🎯 Цель: до <b>${formatRub(a.targetPriceRub)}</b>${lastInfo}`
+    );
+  });
+
+  return lines.join('\n');
 }
 
-async function executeNewSearch(ctx, query) {
-  ctx.session.query = query;
-  ctx.session.page = 1;
+async function runFlightSearch(ctx, { editMessage = false } = {}) {
+  const { origin, destination, departureDate, returnDate, sortBy, directOnly, withBaggage, paymentRegion, page } =
+    ctx.session;
 
-  const waitMsg = await ctx.reply('🔎 Сравниваю цены на маркетплейсах...');
+  let waitMsg = null;
+  if (!editMessage) {
+    waitMsg = await ctx.reply(`🔎 Ищу билеты ${origin} → ${destination} (${formatShortRuDate(departureDate)})...`);
+  }
 
   try {
-    const data = await searchProducts(ctx.from.id, {
-      query: ctx.session.query,
-      region: ctx.session.region,
-      marketplaces: ctx.session.marketplaces,
-      sortBy: ctx.session.sortBy,
-      onlyOfficial: ctx.session.onlyOfficial,
-      page: 1,
+    const data = await searchFlights(ctx.from.id, {
+      origin,
+      destination,
+      departureDate,
+      returnDate: returnDate || null,
+      adults: 1,
+      sortBy,
+      directOnly,
+      withBaggage,
+      paymentRegion: paymentRegion || null,
+      page,
       pageSize: 4,
     });
 
-    await ctx.api.deleteMessage(ctx.chat.id, waitMsg.message_id).catch(() => {});
-
-    if (data.items.length > 0) {
-      await sendMediaPreview(ctx, data.items);
+    if (waitMsg) {
+      await ctx.api.deleteMessage(ctx.chat.id, waitMsg.message_id).catch(() => {});
     }
 
-    const text = formatProductList(data, ctx.session);
+    const bestFound = data.items?.[0]?.bestPriceRub || null;
+    ctx.session.lastBestPriceRub = bestFound;
+
+    const text = formatFlightResults(data, ctx.session);
     const keyboard = buildSearchKeyboard({
       page: data.page,
       totalPages: data.totalPages,
-      sortBy: ctx.session.sortBy,
-      onlyOfficial: ctx.session.onlyOfficial,
-      region: ctx.session.region,
-      marketplaces: ctx.session.marketplaces,
+      sortBy,
+      directOnly,
+      withBaggage,
+      paymentRegion,
+      origin,
+      destination,
+      departureDate,
     });
 
-    await ctx.reply(text, {
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-      reply_markup: keyboard,
-    });
+    if (editMessage) {
+      await ctx.editMessageText(text, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_markup: keyboard,
+      });
+    } else {
+      await ctx.reply(text, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_markup: keyboard,
+      });
+    }
   } catch (err) {
-    await ctx.api.deleteMessage(ctx.chat.id, waitMsg.message_id).catch(() => {});
-    await ctx.reply(`⚠️ ${err.message}`);
+    if (waitMsg) {
+      await ctx.api.deleteMessage(ctx.chat.id, waitMsg.message_id).catch(() => {});
+    }
+    if (editMessage) {
+      await ctx.answerCallbackQuery({ text: err.message, show_alert: true });
+    } else {
+      await ctx.reply(`⚠️ ${err.message}`);
+    }
+  }
+}
+
+async function openAlertsCabinet(ctx, { editMessage = false } = {}) {
+  ctx.session.awaitingAlertPrice = false;
+  try {
+    const { items } = await listAlerts(ctx.from.id);
+    ctx.session.cachedAlerts = items;
+    const text = formatAlertsCabinetText(items);
+    const keyboard = buildAlertsCabinetKeyboard(items);
+
+    if (editMessage) {
+      await ctx.editMessageText(text, {
+        parse_mode: 'HTML',
+        reply_markup: keyboard,
+      });
+    } else {
+      await ctx.reply(text, {
+        parse_mode: 'HTML',
+        reply_markup: keyboard,
+      });
+    }
+  } catch (err) {
+    if (editMessage) {
+      await ctx.answerCallbackQuery({ text: err.message, show_alert: true });
+    } else {
+      await ctx.reply(`⚠️ ${err.message}`);
+    }
   }
 }
 
 export async function handleStart(ctx) {
-  if (!ctx.session.regionInitialized) {
-    ctx.session.region = ctx.from?.language_code === 'ru' ? 'RU' : 'GLOBAL';
-    ctx.session.regionInitialized = true;
-  }
-
+  ctx.session.awaitingAlertPrice = false;
   let statusLine = '';
   try {
     const health = await getHealth(ctx.from.id);
-    statusLine = `\n\n<i>Статус: Backend ${health.status} | БД: ${health.db ? 'OK' : 'ошибка'} | Кэш: ${health.redis ? 'OK' : 'ошибка'}</i>`;
+    const providers = Array.isArray(health.providers) ? health.providers.join(', ') : 'aviasales';
+    statusLine = `\n\n<i>Статус: Backend ${health.status} | Провайдеры: ${providers} | БД: ${health.db ? 'OK' : '—'}</i>`;
   } catch {
     statusLine = '\n\n<i>⚠️ Сервер поиска временно недоступен</i>';
   }
 
-  await ctx.reply(getHomeText(ctx.session.region, statusLine), {
+  await ctx.reply(getHomeText(statusLine), {
     parse_mode: 'HTML',
-    reply_markup: buildHomeKeyboard(ctx.session.region),
+    reply_markup: buildHomeKeyboard(),
   });
+}
+
+export async function handleAlertsCommand(ctx) {
+  await openAlertsCabinet(ctx, { editMessage: false });
+}
+
+export async function handleAlertCommand(ctx) {
+  const parsed = parseAlertCommandText(ctx.message?.text || '');
+  if (!parsed) {
+    return ctx.reply(
+      `🔔 Укажите маршрут, дату и целевую цену в рублях:\n` +
+        `<code>/alert MOW IST 2026-07-15 15000</code>\n` +
+        `или\n` +
+        `<code>/alert Москва Сочи 20.07 12000</code>`,
+      { parse_mode: 'HTML' }
+    );
+  }
+
+  const [originLoc, destLoc] = await Promise.all([
+    resolveLocationIata(parsed.originToken),
+    resolveLocationIata(parsed.destinationToken),
+  ]);
+
+  if (!originLoc || !destLoc) {
+    return ctx.reply('⚠️ Не удалось распознать город вылета или прилёта. Попробуйте IATA-коды (например, MOW IST).');
+  }
+
+  try {
+    const { alert, updated } = await createAlert(ctx.from.id, {
+      origin: originLoc.code,
+      destination: destLoc.code,
+      departureDate: parsed.departureDate,
+      targetPriceRub: parsed.targetPriceRub,
+    });
+
+    await ctx.reply(
+      `✅ Подписка ${updated ? 'обновлена' : 'создана'}!\n` +
+        `✈ <b>${alert.origin} → ${alert.destination}</b> (${formatShortRuDate(alert.departureDate)})\n` +
+        `🎯 Уведомим, когда цена опустится до <b>${formatRub(alert.targetPriceRub)}</b>.`,
+      {
+        parse_mode: 'HTML',
+        reply_markup: buildAlertsCabinetKeyboard([alert]),
+      }
+    );
+  } catch (err) {
+    await ctx.reply(`⚠️ ${err.message}`);
+  }
 }
 
 export async function handleStats(ctx) {
   try {
     const stats = await getAdminStats(ctx.from.id);
     const clicksText =
-      stats.clicksByMarketplace.length > 0
+      stats.clicksByMarketplace?.length > 0
         ? stats.clicksByMarketplace
-            .map((c) => `• ${MARKET_LABELS[c.marketplace] || c.marketplace}: <b>${c.clicks}</b>`)
+            .map((c) => `• ${SOURCE_LABELS[c.marketplace] || c.marketplace}: <b>${c.clicks}</b>`)
             .join('\n')
         : '• Пока нет переходов';
 
+    const routesText =
+      stats.topRoutes?.length > 0
+        ? '\n\n🔥 Топ маршрутов:\n' +
+          stats.topRoutes.map((r) => `• ${r.origin} → ${r.destination}: <b>${r.clicks}</b>`).join('\n')
+        : '';
+
     await ctx.reply(
-      `📈 <b>Статистика @FindBetterPrice_bot</b>\n\n` +
-        `👥 Всего пользователей: <b>${stats.totalUsers}</b>\n` +
-        `🖱 Переходы по партнерским ссылкам:\n${clicksText}`,
+      `📈 <b>Статистика ${escapeHtml(BOT_HANDLE)}</b>\n\n` +
+        `👥 Пользователей: <b>${stats.totalUsers}</b>\n` +
+        `🔔 Активных подписок: <b>${stats.activeAlerts ?? 0}</b>\n` +
+        `🖱 Переходы по партнёрским ссылкам:\n${clicksText}${routesText}`,
       { parse_mode: 'HTML' }
     );
   } catch (err) {
@@ -178,9 +345,68 @@ export async function handleStats(ctx) {
 }
 
 export async function handleTextSearch(ctx) {
-  const query = ctx.message?.text?.trim();
-  if (!query || query.startsWith('/')) return;
-  await executeNewSearch(ctx, query);
+  const rawText = ctx.message?.text?.trim();
+  if (!rawText || rawText.startsWith('/')) return;
+
+  // Если пользователь вводит целевую цену после нажатия «🔔 Следить за ценой»
+  if (ctx.session.awaitingAlertPrice && ctx.session.origin && ctx.session.destination && ctx.session.departureDate) {
+    const digits = rawText.replace(/[^\d]/g, '');
+    const targetPriceRub = Number(digits);
+    if (!Number.isFinite(targetPriceRub) || targetPriceRub < 500) {
+      return ctx.reply('Введите целевую цену числом в рублях (например, <code>15000</code>) или нажмите /start для отмены.', {
+        parse_mode: 'HTML',
+      });
+    }
+
+    ctx.session.awaitingAlertPrice = false;
+    try {
+      const { alert, updated } = await createAlert(ctx.from.id, {
+        origin: ctx.session.origin,
+        destination: ctx.session.destination,
+        departureDate: ctx.session.departureDate,
+        targetPriceRub,
+      });
+
+      await ctx.reply(
+        `✅ Подписка ${updated ? 'обновлена' : 'сохранена'}!\n` +
+          `✈ <b>${alert.origin} → ${alert.destination}</b> (${formatShortRuDate(alert.departureDate)})\n` +
+          `🎯 Порог уведомления: <b>${formatRub(alert.targetPriceRub)}</b>`,
+        { parse_mode: 'HTML' }
+      );
+      return openAlertsCabinet(ctx, { editMessage: false });
+    } catch (err) {
+      return ctx.reply(`⚠️ ${err.message}`);
+    }
+  }
+
+  const parsed = parseFlightSearchText(rawText);
+  if (!parsed) {
+    return ctx.reply(
+      `🔎 Напишите два города или IATA-кода (и опционально дату), например:\n` +
+        `• <code>Москва Стамбул 15.07</code>\n` +
+        `• <code>MOW AER 2026-07-20</code>`,
+      { parse_mode: 'HTML', reply_markup: buildHomeKeyboard() }
+    );
+  }
+
+  const [originLoc, destLoc] = await Promise.all([
+    resolveLocationIata(parsed.originToken),
+    resolveLocationIata(parsed.destinationToken),
+  ]);
+
+  if (!originLoc || !destLoc) {
+    return ctx.reply(
+      '⚠️ Не удалось определить один из городов. Проверьте написание или используйте 3-буквенные коды (например, MOW IST).'
+    );
+  }
+
+  ctx.session.origin = originLoc.code;
+  ctx.session.destination = destLoc.code;
+  ctx.session.departureDate = parsed.departureDate;
+  ctx.session.returnDate = parsed.returnDate;
+  ctx.session.page = 1;
+
+  await runFlightSearch(ctx, { editMessage: false });
 }
 
 export async function handleCallback(ctx) {
@@ -190,35 +416,94 @@ export async function handleCallback(ctx) {
   }
 
   if (action === 'go:home') {
-    ctx.session.query = '';
-    ctx.session.page = 1;
-    await ctx.editMessageText(getHomeText(ctx.session.region), {
+    ctx.session.awaitingAlertPrice = false;
+    await ctx.editMessageText(getHomeText(), {
       parse_mode: 'HTML',
-      reply_markup: buildHomeKeyboard(ctx.session.region),
+      reply_markup: buildHomeKeyboard(),
     });
     return ctx.answerCallbackQuery('Главное меню');
   }
 
-  if (action.startsWith('quick:')) {
-    const sampleQuery = action.split(':')[1];
-    await ctx.answerCallbackQuery();
-    return executeNewSearch(ctx, sampleQuery);
+  if (action === 'alerts:cabinet') {
+    await openAlertsCabinet(ctx, { editMessage: true });
+    return ctx.answerCallbackQuery('Личный кабинет подписок');
   }
 
-  if (action === 'toggle:region') {
-    ctx.session.region = ctx.session.region === 'GLOBAL' ? 'RU' : 'GLOBAL';
-    ctx.session.page = 1;
+  if (action === 'alert:new_help') {
+    await ctx.answerCallbackQuery();
+    return ctx.reply(
+      `➕ <b>Создание новой подписки</b>\n\n` +
+        `Отправьте команду в формате:\n` +
+        `<code>/alert MOW IST 2026-07-15 15000</code>\n` +
+        `или\n` +
+        `<code>/alert Москва Сочи 20.07 12000</code>`,
+      { parse_mode: 'HTML' }
+    );
+  }
 
-    if (!ctx.session.query) {
-      await ctx.editMessageText(getHomeText(ctx.session.region), {
-        parse_mode: 'HTML',
-        reply_markup: buildHomeKeyboard(ctx.session.region),
-      });
-      return ctx.answerCallbackQuery(`Регион: ${ctx.session.region}`);
+  if (action === 'alert:create_current') {
+    if (!ctx.session.origin || !ctx.session.destination || !ctx.session.departureDate) {
+      return ctx.answerCallbackQuery({ text: 'Сначала выполните поиск маршрута.', show_alert: true });
     }
-  } else if (!ctx.session.query) {
+    ctx.session.awaitingAlertPrice = true;
+    const suggested = ctx.session.lastBestPriceRub
+      ? Math.max(1000, Math.round((ctx.session.lastBestPriceRub * 0.9) / 100) * 100)
+      : 15000;
+    await ctx.answerCallbackQuery();
+    return ctx.reply(
+      `🔔 Подписка на <b>${ctx.session.origin} → ${ctx.session.destination}</b> (${formatShortRuDate(ctx.session.departureDate)}).\n\n` +
+        `Напишите желаемую максимальную цену в рублях (например, <code>${suggested}</code>):`,
+      { parse_mode: 'HTML' }
+    );
+  }
+
+  if (action.startsWith('alert:del:')) {
+    const alertId = Number(action.split(':')[2]);
+    try {
+      await deleteAlert(ctx.from.id, alertId);
+      await openAlertsCabinet(ctx, { editMessage: true });
+      return ctx.answerCallbackQuery('Подписка удалена');
+    } catch (err) {
+      return ctx.answerCallbackQuery({ text: err.message, show_alert: true });
+    }
+  }
+
+  if (action.startsWith('alert:search:')) {
+    const alertId = Number(action.split(':')[2]);
+    let alerts = ctx.session.cachedAlerts || [];
+    let target = alerts.find((a) => a.id === alertId);
+    if (!target) {
+      const fresh = await listAlerts(ctx.from.id).catch(() => ({ items: [] }));
+      alerts = fresh.items || [];
+      target = alerts.find((a) => a.id === alertId);
+    }
+    if (!target) {
+      return ctx.answerCallbackQuery({ text: 'Подписка не найдена.', show_alert: true });
+    }
+
+    ctx.session.origin = target.origin;
+    ctx.session.destination = target.destination;
+    ctx.session.departureDate = target.departureDate;
+    ctx.session.returnDate = null;
+    ctx.session.page = 1;
+    await ctx.answerCallbackQuery();
+    return runFlightSearch(ctx, { editMessage: false });
+  }
+
+  if (action.startsWith('quick:')) {
+    const [, origin, destination] = action.split(':');
+    ctx.session.origin = origin;
+    ctx.session.destination = destination;
+    ctx.session.departureDate = getDefaultDateIso(14);
+    ctx.session.returnDate = null;
+    ctx.session.page = 1;
+    await ctx.answerCallbackQuery();
+    return runFlightSearch(ctx, { editMessage: false });
+  }
+
+  if (!ctx.session.origin || !ctx.session.destination || !ctx.session.departureDate) {
     return ctx.answerCallbackQuery({
-      text: 'Сессия устарела. Нажмите «Главная» или введите название товара.',
+      text: 'Сессия устарела. Нажмите «Главная» или введите маршрут заново.',
       show_alert: true,
     });
   }
@@ -226,56 +511,19 @@ export async function handleCallback(ctx) {
   if (action.startsWith('sort:')) {
     ctx.session.sortBy = action.split(':')[1];
     ctx.session.page = 1;
-  } else if (action === 'toggle:official') {
-    ctx.session.onlyOfficial = !ctx.session.onlyOfficial;
+  } else if (action === 'toggle:direct') {
+    ctx.session.directOnly = !ctx.session.directOnly;
     ctx.session.page = 1;
-  } else if (action.startsWith('mkt:')) {
-    const targetMkt = action.split(':')[1];
-    const current = ctx.session.marketplaces || ['aliexpress_ru', 'yandex', 'ozon'];
-    if (current.includes(targetMkt)) {
-      if (current.length === 1) {
-        return ctx.answerCallbackQuery({
-          text: 'Должен быть выбран хотя бы один маркетплейс!',
-          show_alert: true,
-        });
-      }
-      ctx.session.marketplaces = current.filter((m) => m !== targetMkt);
-    } else {
-      ctx.session.marketplaces = [...current, targetMkt];
-    }
+  } else if (action === 'toggle:baggage') {
+    ctx.session.withBaggage = !ctx.session.withBaggage;
+    ctx.session.page = 1;
+  } else if (action === 'toggle:region') {
+    ctx.session.paymentRegion = ctx.session.paymentRegion === 'RU' ? '' : 'RU';
     ctx.session.page = 1;
   } else if (action.startsWith('page:')) {
     ctx.session.page = Number(action.split(':')[1]) || 1;
   }
 
-  try {
-    const data = await searchProducts(ctx.from.id, {
-      query: ctx.session.query,
-      region: ctx.session.region,
-      marketplaces: ctx.session.marketplaces,
-      sortBy: ctx.session.sortBy,
-      onlyOfficial: ctx.session.onlyOfficial,
-      page: ctx.session.page,
-      pageSize: 4,
-    });
-
-    const text = formatProductList(data, ctx.session);
-    const keyboard = buildSearchKeyboard({
-      page: data.page,
-      totalPages: data.totalPages,
-      sortBy: ctx.session.sortBy,
-      onlyOfficial: ctx.session.onlyOfficial,
-      region: ctx.session.region,
-      marketplaces: ctx.session.marketplaces,
-    });
-
-    await ctx.editMessageText(text, {
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-      reply_markup: keyboard,
-    });
-    await ctx.answerCallbackQuery();
-  } catch (err) {
-    await ctx.answerCallbackQuery({ text: err.message, show_alert: true });
-  }
+  await runFlightSearch(ctx, { editMessage: true });
+  await ctx.answerCallbackQuery().catch(() => {});
 }
