@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CURATED_ROUTES, getAllRouteSlugs, getRouteBySlug } from '../src/lib/routesCatalog.js';
+import {
+  formatIsoDuration,
+  formatMonthTitle,
+  formatPrice,
+  formatShortDate,
+  formatTime,
+  getStopsLabel,
+} from '../src/lib/formatters.js';
+
+test('curated routes catalog has valid unique slugs and FAQ content', () => {
+  const slugs = getAllRouteSlugs();
+  assert.ok(slugs.length >= 10);
+  assert.equal(new Set(slugs).size, slugs.length);
+
+  const mowIst = getRouteBySlug('mow-ist');
+  assert.ok(mowIst);
+  assert.equal(mowIst.origin, 'MOW');
+  assert.equal(mowIst.destination, 'IST');
+  assert.ok(mowIst.faq.length >= 3);
+
+  // Неизвестный маршрут возвращает null (страница отдаёт 404 — защита от дорвея)
+  assert.equal(getRouteBySlug('aaa-zzz'), null);
+
+  for (const route of CURATED_ROUTES) {
+    assert.match(route.origin, /^[A-Z]{3}$/);
+    assert.match(route.destination, /^[A-Z]{3}$/);
+    assert.ok(route.originAirports.length > 0);
+    assert.ok(route.destinationAirports.length > 0);
+  }
+});
+
+test('formatters render Russian prices, durations, dates, and stops cleanly', () => {
+  assert.ok(formatPrice(14200, 'RUB').includes('₽'));
+  assert.ok(formatPrice(245, 'EUR').includes('€'));
+  assert.equal(formatIsoDuration('PT3H45M'), '3 ч 45 мин');
+  assert.equal(formatIsoDuration('P1DT2H0M'), '26 ч');
+  assert.equal(formatTime('2026-07-15T10:15:00+03:00'), '10:15');
+  assert.equal(formatShortDate('2026-07-15'), '15 июл');
+  assert.equal(formatMonthTitle('2026-07'), 'Июль 2026');
+  assert.equal(getStopsLabel(0), 'Прямой');
+  assert.equal(getStopsLabel(1), '1 пересадка');
+});
