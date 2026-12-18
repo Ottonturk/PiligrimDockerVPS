@@ -316,6 +316,52 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.ok(location.startsWith('https://www.aviasales.ru/search/MOW1007IST1'));
     assert.ok(location.includes('marker=999888'));
     assert.ok(location.includes('sub_id=web_MOW_IST'));
+
+    // 7. Price alerts CRUD + background check trigger (/api/v1/alerts)
+    const futureDate = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
+    const createAlertRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-User-Id': '777001',
+      },
+      body: JSON.stringify({
+        origin: 'MOW',
+        destination: 'IST',
+        departureDate: futureDate,
+        targetPriceRub: 20000,
+      }),
+    });
+    assert.equal(createAlertRes.status, 201);
+    const createdAlert = (await createAlertRes.json()).alert;
+    assert.equal(createdAlert.origin, 'MOW');
+
+    const listAlertsRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      headers: { 'X-Telegram-User-Id': '777001' },
+    });
+    assert.equal(listAlertsRes.status, 200);
+    assert.equal((await listAlertsRes.json()).total, 1);
+
+    // Public call to /check without internal header is rejected
+    const forbiddenCheck = await fetch(`${baseUrl}/api/v1/alerts/check`, { method: 'POST' });
+    assert.equal(forbiddenCheck.status, 403);
+
+    // Authorized internal check triggers notification with /go/:token
+    const checkRes = await fetch(`${baseUrl}/api/v1/alerts/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Internal-Service': 'bot' },
+      body: JSON.stringify({ limit: 10 }),
+    });
+    assert.equal(checkRes.status, 200);
+    const checkData = await checkRes.json();
+    assert.equal(checkData.triggered.length, 1);
+    assert.ok(checkData.triggered[0].redirectUrl.startsWith(`${baseUrl}/go/`));
+
+    const delAlertRes = await fetch(`${baseUrl}/api/v1/alerts/${createdAlert.id}`, {
+      method: 'DELETE',
+      headers: { 'X-Telegram-User-Id': '777001' },
+    });
+    assert.equal(delAlertRes.status, 200);
   } finally {
     proc.kill('SIGTERM');
   }

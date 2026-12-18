@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  formatMinutesRu,
+  formatShortRuDate,
+  parseAlertCommandText,
+  parseDateToken,
+  parseFlightSearchText,
+} from '../src/queryParser.js';
+import { buildAlertsCabinetKeyboard, buildHomeKeyboard } from '../src/keyboards.js';
+
+test('parseDateToken parses YYYY-MM-DD, DD.MM.YYYY, and DD.MM cleanly', () => {
+  const ref = new Date('2026-06-01T00:00:00Z');
+  assert.equal(parseDateToken('2026-07-15', ref), '2026-07-15');
+  assert.equal(parseDateToken('15.07.2026', ref), '2026-07-15');
+  assert.equal(parseDateToken('15.07', ref), '2026-07-15');
+  // Дата в прошлом в текущем году переносится на следующий год
+  assert.equal(parseDateToken('10.05', ref), '2027-05-10');
+  assert.equal(parseDateToken('2026-02-31', ref), null);
+});
+
+test('parseFlightSearchText supports IATA codes, Russian cities, and optional return date', () => {
+  const ref = new Date('2026-06-01T00:00:00Z');
+
+  const iataOneWay = parseFlightSearchText('MOW IST 2026-07-15', ref);
+  assert.deepEqual(iataOneWay, {
+    originToken: 'MOW',
+    destinationToken: 'IST',
+    departureDate: '2026-07-15',
+    returnDate: null,
+  });
+
+  const ruRoundTrip = parseFlightSearchText('Москва — Стамбул 15.07 22.07', ref);
+  assert.deepEqual(ruRoundTrip, {
+    originToken: 'Москва',
+    destinationToken: 'Стамбул',
+    departureDate: '2026-07-15',
+    returnDate: '2026-07-22',
+  });
+
+  assert.equal(parseFlightSearchText('Москва', ref), null);
+});
+
+test('parseAlertCommandText parses route, date, and target RUB price', () => {
+  const ref = new Date('2026-06-01T00:00:00Z');
+  const parsed = parseAlertCommandText('/alert MOW IST 2026-07-15 15000', ref);
+  assert.deepEqual(parsed, {
+    originToken: 'MOW',
+    destinationToken: 'IST',
+    departureDate: '2026-07-15',
+    targetPriceRub: 15000,
+  });
+
+  const ruParsed = parseAlertCommandText('/alert Москва Сочи 20.07 12000₽', ref);
+  assert.deepEqual(ruParsed, {
+    originToken: 'Москва',
+    destinationToken: 'Сочи',
+    departureDate: '2026-07-20',
+    targetPriceRub: 12000,
+  });
+
+  assert.equal(parseAlertCommandText('/alert MOW IST', ref), null);
+});
+
+test('keyboards expose Alerts Cabinet button and adapt WebApp vs URL button by protocol', () => {
+  const httpsKb = buildHomeKeyboard('https://piligrim.example.com');
+  const httpsButtons = httpsKb.inline_keyboard.flat();
+  assert.ok(httpsButtons.some((b) => b.web_app?.url === 'https://piligrim.example.com'));
+  assert.ok(httpsButtons.some((b) => b.callback_data === 'alerts:cabinet'));
+
+  const httpKb = buildHomeKeyboard('http://38.180.136.10');
+  const httpButtons = httpKb.inline_keyboard.flat();
+  assert.ok(httpButtons.some((b) => b.url === 'http://38.180.136.10'));
+  assert.ok(httpButtons.some((b) => b.callback_data === 'alerts:cabinet'));
+
+  const cabinetKb = buildAlertsCabinetKeyboard([
+    { id: 7, origin: 'MOW', destination: 'IST', departureDate: '2026-07-15' },
+  ]);
+  const cabinetButtons = cabinetKb.inline_keyboard.flat();
+  assert.ok(cabinetButtons.some((b) => b.callback_data === 'alert:search:7'));
+  assert.ok(cabinetButtons.some((b) => b.callback_data === 'alert:del:7'));
+  assert.equal(formatShortRuDate('2026-07-15'), '15 июл');
+  assert.equal(formatMinutesRu(205), '3ч 25м');
+});

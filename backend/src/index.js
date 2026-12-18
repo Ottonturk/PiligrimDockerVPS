@@ -6,6 +6,7 @@ import { getEnabledProviderKeys } from './services/searchAggregator.js';
 import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
+import alertsRoutes from './routes/alerts.routes.js';
 import goRoutes from './routes/go.routes.js';
 
 const app = express();
@@ -47,22 +48,34 @@ app.get('/api/v1/stats', async (req, res) => {
   }
 
   if (!pool) {
-    return res.json({ totalUsers: 0, clicksByMarketplace: [] });
+    return res.json({ totalUsers: 0, activeAlerts: 0, clicksByMarketplace: [], topRoutes: [] });
   }
 
-  const usersRes = await pool.query('SELECT COUNT(*)::int AS count FROM users');
-  const clicksRes = await pool.query(
-    'SELECT marketplace, COUNT(*)::int AS clicks FROM partner_clicks GROUP BY marketplace'
-  );
+  const [usersRes, clicksRes, alertsRes, routesRes] = await Promise.all([
+    pool.query('SELECT COUNT(*)::int AS count FROM users'),
+    pool.query('SELECT marketplace, COUNT(*)::int AS clicks FROM partner_clicks GROUP BY marketplace'),
+    pool.query('SELECT COUNT(*)::int AS count FROM price_alerts WHERE is_active = TRUE'),
+    pool.query(
+      `SELECT origin, destination, COUNT(*)::int AS clicks
+       FROM partner_clicks
+       WHERE origin IS NOT NULL AND destination IS NOT NULL
+       GROUP BY origin, destination
+       ORDER BY clicks DESC
+       LIMIT 5`
+    ),
+  ]);
   res.json({
     totalUsers: usersRes.rows[0].count,
+    activeAlerts: alertsRes.rows[0].count,
     clicksByMarketplace: clicksRes.rows,
+    topRoutes: routesRes.rows,
   });
 });
 
 app.use('/api/v1/search', searchRoutes);
 app.use('/api/v1/calendar', calendarRoutes);
 app.use('/api/v1/locations', locationsRoutes);
+app.use('/api/v1/alerts', alertsRoutes);
 app.use('/go', goRoutes);
 
 await initDb();

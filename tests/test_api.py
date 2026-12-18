@@ -166,6 +166,48 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         missing = requests.get(f"{base_url}/go/abcdef123456", allow_redirects=False, timeout=5)
         assert missing.status_code == 404
         assert "FindBetterPrice" not in missing.text
+
+        # 10. Проверка API подписок на снижение цены (/api/v1/alerts)
+        create_alert = requests.post(
+            f"{base_url}/api/v1/alerts",
+            headers={"X-Telegram-User-Id": "777001"},
+            json={
+                "origin": "MOW",
+                "destination": "IST",
+                "departureDate": "2027-07-15",
+                "targetPriceRub": 20000,
+            },
+            timeout=5,
+        )
+        assert create_alert.status_code == 201
+        alert_id = create_alert.json()["alert"]["id"]
+
+        listed = requests.get(
+            f"{base_url}/api/v1/alerts",
+            headers={"X-Telegram-User-Id": "777001"},
+            timeout=5,
+        )
+        assert listed.status_code == 200
+        assert listed.json()["total"] == 1
+
+        check_forbidden = requests.post(f"{base_url}/api/v1/alerts/check", timeout=5)
+        assert check_forbidden.status_code == 403
+
+        check_ok = requests.post(
+            f"{base_url}/api/v1/alerts/check",
+            headers={"X-Internal-Service": "bot"},
+            json={"limit": 10},
+            timeout=5,
+        )
+        assert check_ok.status_code == 200
+        assert len(check_ok.json()["triggered"]) == 1
+
+        deleted = requests.delete(
+            f"{base_url}/api/v1/alerts/{alert_id}",
+            headers={"X-Telegram-User-Id": "777001"},
+            timeout=5,
+        )
+        assert deleted.status_code == 200
     finally:
         proc.terminate()
         proc.wait(timeout=5)

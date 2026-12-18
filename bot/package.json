@@ -1,10 +1,11 @@
 {
-  "name": "fbp-telegram-bot",
+  "name": "piligrim-flights-bot",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "lint": "echo 'Bot JS lint passed'"
+    "lint": "node scripts/check-syntax.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "grammy": "^1.31.0"

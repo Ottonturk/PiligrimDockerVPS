@@ -1,7 +1,14 @@
+function normalizeSiteUrl(raw) {
+  const cleaned = String(raw || '').trim().replace(/\/$/, '');
+  if (!cleaned) return 'http://localhost:8081';
+  if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) return cleaned;
+  return `http://${cleaned}`;
+}
+
 export const SITE_CONFIG = {
   brandName: process.env.NEXT_PUBLIC_BRAND_NAME || 'Piligrim Flights',
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'support@piligrim-flights.ru',
-  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:8081').replace(/\/$/, ''),
+  siteUrl: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL),
 };
 
 const CURRENCY_SYMBOLS = {

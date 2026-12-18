@@ -53,9 +53,25 @@ export async function initDb() {
       PRIMARY KEY (telegram_id, usage_date)
     );
 
+    CREATE TABLE IF NOT EXISTS price_alerts (
+      id SERIAL PRIMARY KEY,
+      telegram_id BIGINT NOT NULL,
+      origin VARCHAR(8) NOT NULL,
+      destination VARCHAR(8) NOT NULL,
+      departure_date DATE NOT NULL,
+      target_price_rub NUMERIC(12, 2) NOT NULL,
+      last_price_rub NUMERIC(12, 2),
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      last_checked_at TIMESTAMP WITH TIME ZONE,
+      last_notified_at TIMESTAMP WITH TIME ZONE,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    );
+
     CREATE INDEX IF NOT EXISTS idx_partner_clicks_marketplace ON partner_clicks(marketplace);
     CREATE INDEX IF NOT EXISTS idx_partner_clicks_clicked_at ON partner_clicks(clicked_at);
     CREATE INDEX IF NOT EXISTS idx_partner_clicks_route ON partner_clicks(origin, destination);
+    CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(telegram_id, is_active);
+    CREATE INDEX IF NOT EXISTS idx_price_alerts_active_date ON price_alerts(is_active, departure_date);
   `);
 }
 
