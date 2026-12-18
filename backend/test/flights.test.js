@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
-import { buildAviasalesAffiliateUrl, isTravelpayoutsMockMode } from '../src/adapters/travelpayoutsAdapter.js';
+import {
+  buildAviasalesAffiliateUrl,
+  estimateArrivalIso,
+  isTravelpayoutsMockMode,
+} from '../src/adapters/travelpayoutsAdapter.js';
 import { convertToBaseRub, parseCbrXmlRates } from '../src/services/currencyService.js';
 import { parseIsoDurationToMinutes, rankFlights } from '../src/services/rankingService.js';
 import { searchLocations } from '../src/services/locationsService.js';
@@ -48,17 +52,31 @@ test('buildFlightHash normalizes leading zeros and timezone suffixes across prov
   assert.equal(buildFlightHash(amadeusItin), buildFlightHash(tpItin));
 });
 
-test('affiliate URL builders preserve params and attach marker + trs cleanly', () => {
+test('affiliate URL builders preserve params, support tp.media/r with trs, and preserve TZ on arrival', () => {
   process.env.TRAVELPAYOUTS_MARKER = '123456';
-  process.env.TRAVELPAYOUTS_TRS = '98765';
+  delete process.env.TRAVELPAYOUTS_TRS;
 
-  const tpUrl = buildAviasalesAffiliateUrl('/search/MOW1506IST1?t=SU123');
-  assert.equal(tpUrl, 'https://www.aviasales.ru/search/MOW1506IST1?t=SU123&marker=123456&trs=98765');
+  const directUrl = buildAviasalesAffiliateUrl('/search/MOW1506IST1?t=SU123');
+  assert.equal(directUrl, 'https://www.aviasales.ru/search/MOW1506IST1?t=SU123&marker=123456');
+
+  // Когда указан TRS проекта, оборачиваем через официальный роутер tp.media/r
+  process.env.TRAVELPAYOUTS_TRS = '98765';
+  const tpRouterUrl = buildAviasalesAffiliateUrl('/search/MOW1506IST1?t=SU123');
+  const parsedTp = new URL(tpRouterUrl);
+  assert.equal(parsedTp.hostname, 'tp.media');
+  assert.equal(parsedTp.pathname, '/r');
+  assert.equal(parsedTp.searchParams.get('marker'), '123456');
+  assert.equal(parsedTp.searchParams.get('trs'), '98765');
+  assert.equal(parsedTp.searchParams.get('p'), '4114');
+  assert.equal(parsedTp.searchParams.get('u'), 'https://www.aviasales.ru/search/MOW1506IST1?t=SU123');
 
   // Заглушки вроде your_tp_token в режиме auto должны безопасно оставаться в mock-режиме
   process.env.TRAVELPAYOUTS_ENV = 'auto';
   process.env.TRAVELPAYOUTS_TOKEN = 'your_tp_token';
   assert.equal(isTravelpayoutsMockMode(), true);
+
+  // Расчёт времени прилёта сохраняет смещение часового пояса (+03:00)
+  assert.equal(estimateArrivalIso('2026-07-15T13:00:00+03:00', 200), '2026-07-15T16:20:00+03:00');
 
   const roundTripUrl = buildPartnerFallbackUrl(
     [
@@ -249,6 +267,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.equal(health.status, 'ok');
     assert.equal(health.service, 'piligrim-flights-backend');
     assert.deepEqual(health.providers, ['aviasales']);
+    assert.equal(health.travelpayoutsMode, 'mock');
 
     // 2. Locations autocomplete API
     const locRes = await fetch(`${baseUrl}/api/v1/locations?q=${encodeURIComponent('стамбул')}&limit=5`);
