@@ -4,6 +4,7 @@ import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../services/searchAggregator.js';
+import { buildLiveSearchFallback } from '../adapters/travelpayoutsAdapter.js';
 import { getLiveFxRates } from '../services/currencyService.js';
 import { rankFlights } from '../services/rankingService.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
@@ -176,6 +177,41 @@ async function attachRedirectTokens(flights, { domain, actor, origin, destinatio
   );
 }
 
+async function createLiveSearchRedirect({ domain, actor, origin, destination, departureDate, returnDate, adults }) {
+  const userSource = actor?.source || 'web';
+  const telegramId = actor?.telegramId || null;
+  const subId = `live_${userSource}_${origin}_${destination}`.slice(0, 64);
+  const fallback = buildLiveSearchFallback({ origin, destination, departureDate, returnDate, adults });
+  const targetUrl = appendSubId(fallback.url, subId);
+  const token = crypto.randomBytes(6).toString('hex');
+
+  await redis.setEx(
+    `go:${token}`,
+    86400,
+    JSON.stringify({
+      telegramId,
+      userSource,
+      marketplace: fallback.isWhiteLabel ? 'whitelabel' : 'aviasales_live',
+      externalId: `live_${origin}_${destination}_${departureDate}`,
+      title: `${origin}-${destination} ${departureDate} (live)`,
+      priceRub: null,
+      priceOriginal: null,
+      currency: 'RUB',
+      origin,
+      destination,
+      departureDate,
+      subId,
+      affiliateUrl: targetUrl,
+    })
+  );
+
+  return {
+    liveSearchRedirectUrl: `${domain}/go/${token}`,
+    liveSearchLabel: fallback.label,
+    liveSearchIsWhiteLabel: fallback.isWhiteLabel,
+  };
+}
+
 function upsertTelegramUser(actor, paymentRegion) {
   if (!pool || !actor?.telegramId) return;
   const safeRegion = paymentRegion === 'GLOBAL' ? 'GLOBAL' : 'RU';
@@ -229,13 +265,24 @@ router.post('/', rateLimiter, async (req, res) => {
     const slice = ranked.slice((safePage - 1) * params.pageSize, safePage * params.pageSize);
 
     const domain = (process.env.DOMAIN_NAME || config.domainName).replace(/\/$/, '');
-    const items = await attachRedirectTokens(slice, {
-      domain,
-      actor: req.actor,
-      origin: params.origin,
-      destination: params.destination,
-      departureDate: params.departureDate,
-    });
+    const [items, liveFallback] = await Promise.all([
+      attachRedirectTokens(slice, {
+        domain,
+        actor: req.actor,
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+      }),
+      createLiveSearchRedirect({
+        domain,
+        actor: req.actor,
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+        returnDate: params.returnDate,
+        adults: params.adults,
+      }),
+    ]);
 
     return res.json({
       query: {
@@ -247,6 +294,7 @@ router.post('/', rateLimiter, async (req, res) => {
         travelClass: params.travelClass,
       },
       activeProviders: getEnabledProviderKeys(),
+      ...liveFallback,
       page: safePage,
       pageSize: params.pageSize,
       totalPages,
@@ -338,7 +386,17 @@ router.get('/stream', rateLimiter, async (req, res) => {
         fxRates,
       }).length;
 
-      res.write(`event: done\ndata: ${JSON.stringify({ totalItems: totalRanked })}\n\n`);
+      const liveFallback = await createLiveSearchRedirect({
+        domain,
+        actor: req.actor,
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+        returnDate: params.returnDate,
+        adults: params.adults,
+      });
+
+      res.write(`event: done\ndata: ${JSON.stringify({ totalItems: totalRanked, ...liveFallback })}\n\n`);
       res.end();
     }
   } catch (err) {

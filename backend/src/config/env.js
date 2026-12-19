@@ -15,10 +15,20 @@ const defaultAllowedRedirectHosts = [
   'kiwi.com',
 ];
 
+const whiteLabelHost = (process.env.TRAVELPAYOUTS_WHITELABEL_HOST || '')
+  .trim()
+  .replace(/^https?:\/\//i, '')
+  .replace(/\/.*$/, '')
+  .toLowerCase();
+
 const extraRedirectHosts = (process.env.ALLOWED_REDIRECT_HOSTS || '')
   .split(',')
   .map((h) => h.trim().toLowerCase())
   .filter(Boolean);
+
+if (whiteLabelHost) {
+  extraRedirectHosts.push(whiteLabelHost);
+}
 
 export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -48,6 +58,7 @@ export const config = {
     token: process.env.TRAVELPAYOUTS_TOKEN || '',
     marker: process.env.TRAVELPAYOUTS_MARKER || '',
     trs: process.env.TRAVELPAYOUTS_TRS || '',
+    whiteLabelHost,
   },
   fx: {
     autoSync: String(process.env.FX_AUTO_SYNC || 'true').trim().toLowerCase() !== 'false',

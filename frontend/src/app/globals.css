@@ -1098,6 +1098,35 @@ html.is-tma .hero {
   font-weight: 800;
 }
 
+.live-fallback-card {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg-subtle);
+  border-color: #c5d9ef;
+}
+
+@media (min-width: 768px) {
+  .live-fallback-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.live-fallback-card__title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.live-fallback-card__text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 /* Reference Table */
 .table-wrap {
   width: 100%;

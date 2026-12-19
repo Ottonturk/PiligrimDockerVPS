@@ -5,7 +5,9 @@ import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.j
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
   buildAviasalesAffiliateUrl,
+  buildLiveSearchFallback,
   estimateArrivalIso,
+  getHubAirportPairs,
   isTravelpayoutsMockMode,
   mergeOneWayTravelpayoutsSources,
 } from '../src/adapters/travelpayoutsAdapter.js';
@@ -352,6 +354,47 @@ test('mergeOneWayTravelpayoutsSources combines v3 all/direct, v1 cheap (0/1/2 st
   assert.deepEqual(prices, [11800, 12900, 14100, 15200, 16500]);
 });
 
+test('getHubAirportPairs expands multi-airport cities and buildLiveSearchFallback supports White Label', () => {
+  const mowAerPairs = getHubAirportPairs('MOW', 'AER', 6);
+  assert.deepEqual(
+    mowAerPairs.map((p) => `${p.origin}-${p.destination}`),
+    ['SVO-AER', 'VKO-AER', 'DME-AER']
+  );
+
+  const mowIstPairs = getHubAirportPairs('MOW', 'IST', 6);
+  assert.equal(mowIstPairs.length, 6);
+  assert.ok(mowIstPairs.some((p) => p.origin === 'VKO' && p.destination === 'SAW'));
+
+  // Одиночные аэропорты не плодят лишние запросы
+  assert.deepEqual(getHubAirportPairs('LED', 'AER', 6), []);
+
+  // White Label режим
+  process.env.TRAVELPAYOUTS_WHITELABEL_HOST = 'tickets.piligrim.io';
+  process.env.TRAVELPAYOUTS_MARKER = '123456';
+  const wl = buildLiveSearchFallback({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-07-15',
+    adults: 1,
+  });
+  assert.equal(wl.isWhiteLabel, true);
+  assert.equal(wl.label, 'tickets.piligrim.io');
+  assert.equal(wl.url, 'https://tickets.piligrim.io/flights/MOW1507IST1?marker=123456');
+
+  // Без White Label — стандартный партнёрский Aviasales
+  delete process.env.TRAVELPAYOUTS_WHITELABEL_HOST;
+  delete process.env.TRAVELPAYOUTS_TRS;
+  const standard = buildLiveSearchFallback({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-07-15',
+    adults: 1,
+  });
+  assert.equal(standard.isWhiteLabel, false);
+  assert.equal(standard.label, 'Aviasales');
+  assert.equal(standard.url, 'https://www.aviasales.ru/search/MOW1507IST1?marker=123456');
+});
+
 async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -432,6 +475,8 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.equal(firstOffer.paymentRegion, 'RU');
     assert.equal(firstOffer.affiliateUrl, undefined);
     assert.ok(firstOffer.redirectUrl.startsWith(`${baseUrl}/go/`));
+    assert.ok(webData.liveSearchRedirectUrl.startsWith(`${baseUrl}/go/`));
+    assert.equal(webData.liveSearchLabel, 'Aviasales');
 
     // 4. Low-price calendar API (/api/v1/calendar)
     const calRes = await fetch(`${baseUrl}/api/v1/calendar?origin=MOW&destination=IST&month=2026-07`);
