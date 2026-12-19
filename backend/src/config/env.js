@@ -63,7 +63,7 @@ export const config = {
     KZT: Number(process.env.FX_KZT_RUB) || 0.19,
   },
   locations: {
-    syncRemote: String(process.env.LOCATIONS_SYNC_REMOTE || 'false').trim().toLowerCase() === 'true',
+    syncRemote: String(process.env.LOCATIONS_SYNC_REMOTE || 'true').trim().toLowerCase() !== 'false',
   },
   allowedRedirectHosts: Array.from(new Set([...defaultAllowedRedirectHosts, ...extraRedirectHosts])),
   fr24: {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import FlightCard from './FlightCard.jsx';
+import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import { formatShortDate } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
 
@@ -215,6 +216,16 @@ export default function SearchResultsClient({
           {returnDate ? ` – ${formatShortDate(returnDate)}` : ''}. Окончательная цена и наличие
           подтверждаются на сайте выбранного партнёра — мы не берём комиссию.
         </div>
+
+        <NearbyDatesStrip
+          origin={origin}
+          destination={destination}
+          departureDate={departureDate}
+          returnDate={returnDate}
+          adults={adults}
+          travelClass={travelClass}
+          directOnly={directOnly}
+        />
 
         <div className="sort-tabs" role="tablist" aria-label="Сортировка билетов">
           {SORT_OPTIONS.map((opt) => (

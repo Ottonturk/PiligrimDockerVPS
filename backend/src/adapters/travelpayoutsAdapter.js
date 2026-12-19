@@ -1,31 +1,9 @@
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
+import { getAirlineNameFromDirectory } from '../services/locationsService.js';
 import { buildFlightHash, minutesToIsoDuration, normalizeFlightNumber } from '../utils/flightHash.js';
 
 const CALENDAR_CACHE_TTL_SEC = 21600; // 6 часов для кэшированных цен календаря
-
-const AIRLINE_NAMES = {
-  SU: 'Аэрофлот',
-  S7: 'S7 Airlines',
-  DP: 'Победа',
-  U6: 'Уральские авиалинии',
-  UT: 'UTair',
-  N4: 'Nordwind Airlines',
-  '5N': 'Smartavia',
-  FV: 'Россия',
-  TK: 'Turkish Airlines',
-  PC: 'Pegasus Airlines',
-  FZ: 'flydubai',
-  EK: 'Emirates',
-  EY: 'Etihad Airways',
-  QR: 'Qatar Airways',
-  G9: 'Air Arabia',
-  HY: 'Uzbekistan Airways',
-  KC: 'Air Astana',
-  J2: 'AZAL',
-  B2: 'Белавиа',
-  JU: 'Air Serbia',
-};
 
 function getTravelpayoutsToken() {
   return (process.env.TRAVELPAYOUTS_TOKEN || config.travelpayouts.token || '').trim();
@@ -42,8 +20,7 @@ export function isTravelpayoutsMockMode() {
 }
 
 export function getAirlineName(code) {
-  const normalized = String(code || '').trim().toUpperCase();
-  return AIRLINE_NAMES[normalized] || normalized;
+  return getAirlineNameFromDirectory(code);
 }
 
 /**
