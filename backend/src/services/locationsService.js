@@ -58,6 +58,14 @@ const SEED_LOCATIONS = [
   { code: 'PAR', type: 'city', nameRu: 'Париж', nameEn: 'Paris', countryRu: 'Франция', countryCode: 'FR', popular: true },
   { code: 'ROM', type: 'city', nameRu: 'Рим', nameEn: 'Rome', countryRu: 'Италия', countryCode: 'IT', popular: true },
   { code: 'LON', type: 'city', nameRu: 'Лондон', nameEn: 'London', countryRu: 'Великобритания', countryCode: 'GB', popular: true },
+  { code: 'SEZ', type: 'city', nameRu: 'Маэ (Сейшелы)', nameEn: 'Mahe Seychelles', countryRu: 'Сейшелы', countryCode: 'SC', popular: true },
+  { code: 'MLE', type: 'city', nameRu: 'Мале (Мальдивы)', nameEn: 'Male Maldives', countryRu: 'Мальдивы', countryCode: 'MV', popular: true },
+  { code: 'DAR', type: 'city', nameRu: 'Дар-эс-Салам', nameEn: 'Dar es Salaam', countryRu: 'Танзания', countryCode: 'TZ', popular: true },
+  { code: 'ADD', type: 'city', nameRu: 'Аддис-Абеба', nameEn: 'Addis Ababa', countryRu: 'Эфиопия', countryCode: 'ET', popular: true },
+  { code: 'JNB', type: 'city', nameRu: 'Йоханнесбург', nameEn: 'Johannesburg', countryRu: 'ЮАР', countryCode: 'ZA', popular: true },
+  { code: 'TYO', type: 'city', nameRu: 'Токио', nameEn: 'Tokyo', countryRu: 'Япония', countryCode: 'JP', popular: true },
+  { code: 'SLL', type: 'city', nameRu: 'Салала', nameEn: 'Salalah', countryRu: 'Оман', countryCode: 'OM', popular: true },
+  { code: 'SCT', type: 'city', nameRu: 'Сокотра', nameEn: 'Socotra', countryRu: 'Йемен', countryCode: 'YE', popular: true },
 ];
 
 const SEED_AIRLINES = {
