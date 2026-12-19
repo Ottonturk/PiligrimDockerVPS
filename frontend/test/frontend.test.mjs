@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES, getAllRouteSlugs, getRouteBySlug } from '../src/lib/routesCatalog.js';
+import {
+  ASIA_ROUTES,
+  CURATED_ROUTES,
+  EXOTIC_ROUTES,
+  POPULAR_ROUTES,
+  getAllRouteSlugs,
+  getRouteBySlug,
+} from '../src/lib/routesCatalog.js';
 import {
   formatIsoDuration,
   formatMonthTitle,
@@ -12,11 +19,12 @@ import {
   pluralizeRu,
 } from '../src/lib/formatters.js';
 
-test('curated routes catalog has valid unique slugs, exotic section, and FAQ content', () => {
+test('curated routes catalog has valid unique slugs, exotic & asia sections, and FAQ content', () => {
   const slugs = getAllRouteSlugs();
-  assert.equal(POPULAR_ROUTES.length, 16);
+  assert.equal(POPULAR_ROUTES.length, 15);
   assert.equal(EXOTIC_ROUTES.length, 8);
-  assert.equal(slugs.length, 24);
+  assert.equal(ASIA_ROUTES.length, 13);
+  assert.equal(slugs.length, 36);
   assert.equal(new Set(slugs).size, slugs.length);
 
   const mowIst = getRouteBySlug('mow-ist');
@@ -25,11 +33,22 @@ test('curated routes catalog has valid unique slugs, exotic section, and FAQ con
   assert.equal(mowIst.destination, 'IST');
   assert.ok(mowIst.faq.length >= 3);
 
-  const expectedExotic = ['mow-sez', 'mow-mle', 'mow-dar', 'mow-add', 'mow-jnb', 'mow-tyo', 'mow-sll', 'mow-sct'];
+  const expectedExotic = ['mow-sez', 'mow-mle', 'mow-dar', 'mow-add', 'mow-jnb', 'mow-tnr', 'mow-sll', 'mow-sct'];
   for (const slug of expectedExotic) {
     const r = getRouteBySlug(slug);
     assert.ok(r, `Missing exotic route: ${slug}`);
     assert.equal(r.category, 'exotic');
+    assert.ok(r.faq.length >= 3);
+  }
+
+  const expectedAsia = [
+    'mow-tyo', 'mow-pek', 'mow-dps', 'mow-mnl', 'mow-kul', 'mow-bkk', 'mow-fnj', 'mow-sel',
+    'mow-sgn', 'mow-pnh', 'mow-vte', 'mow-rgn', 'mow-sin',
+  ];
+  for (const slug of expectedAsia) {
+    const r = getRouteBySlug(slug);
+    assert.ok(r, `Missing asia route: ${slug}`);
+    assert.equal(r.category, 'asia');
     assert.ok(r.faq.length >= 3);
   }
 

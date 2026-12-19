@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { EXOTIC_ROUTES, POPULAR_ROUTES } from '../../lib/routesCatalog.js';
+import { ASIA_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../../lib/routesCatalog.js';
 import { SITE_CONFIG } from '../../lib/formatters.js';
 
 export const metadata = {
-  title: `Популярные и экзотические направления авиаперелётов`,
-  description: `Каталог популярных и экзотических авианаправлений из России: календарь низких цен, список авиакомпаний, аэропорты и среднее время в пути в ${SITE_CONFIG.brandName}.`,
+  title: `Популярные, экзотические и азиатские направления авиаперелётов`,
+  description: `Каталог популярных, экзотических и азиатских авианаправлений из России: календарь низких цен, список авиакомпаний, аэропорты и среднее время в пути в ${SITE_CONFIG.brandName}.`,
 };
 
 function RouteCardItem({ route, badgeClass = 'badge--blue' }) {
@@ -40,8 +40,9 @@ export default function FlightsDirectoryPage() {
         <div className="container">
           <h1 className="hero__title">Направления авиабилетов</h1>
           <p className="hero__subtitle" style={{ marginBottom: 0 }}>
-            Выберите популярный или экзотический маршрут, чтобы посмотреть календарь минимальных
-            цен на ближайшие месяцы, сравнить прямые и стыковочные рейсы и уточнить условия перелёта.
+            Выберите популярный, экзотический или азиатский маршрут, чтобы посмотреть календарь
+            минимальных цен на ближайшие месяцы, сравнить прямые и стыковочные рейсы и уточнить
+            условия перелёта.
           </p>
         </div>
       </section>
@@ -69,7 +70,7 @@ export default function FlightsDirectoryPage() {
             <div>
               <h2 className="section__title">Экзотические направления ({EXOTIC_ROUTES.length})</h2>
               <p className="section__subtitle">
-                Сейшелы, Мальдивы, Африка, Япония, Оман и Сокотра — календарь цен и советы по стыковкам
+                Сейшелы, Мальдивы, Африка, Мадагаскар, Оман и Сокотра — календарь цен и советы по стыковкам
               </p>
             </div>
           </div>
@@ -77,6 +78,26 @@ export default function FlightsDirectoryPage() {
           <div className="grid-12">
             {EXOTIC_ROUTES.map((route) => (
               <RouteCardItem key={route.slug} route={route} badgeClass="badge--green" />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="asia" className="section section--compact">
+        <div className="container">
+          <div className="section__header">
+            <div>
+              <h2 className="section__title">Восточная и Юго-Восточная Азия ({ASIA_ROUTES.length})</h2>
+              <p className="section__subtitle">
+                Япония, Китай, Индонезия, Филиппины, Малайзия, Таиланд, КНДР, Южная Корея, Вьетнам,
+                Камбоджа, Лаос, Мьянма и Сингапур
+              </p>
+            </div>
+          </div>
+
+          <div className="grid-12">
+            {ASIA_ROUTES.map((route) => (
+              <RouteCardItem key={route.slug} route={route} badgeClass="badge--amber" />
             ))}
           </div>
         </div>

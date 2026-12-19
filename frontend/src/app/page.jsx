@@ -1,17 +1,18 @@
 import Link from 'next/link';
 import SearchForm from '../components/SearchForm.jsx';
-import { CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../lib/routesCatalog.js';
+import { ASIA_ROUTES, CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../lib/routesCatalog.js';
 import { SITE_CONFIG, pluralizeRu } from '../lib/formatters.js';
 
 export const metadata = {
   title: `${SITE_CONFIG.brandName} — Поиск дешёвых авиабилетов и календарь цен`,
   description:
-    'Сравнивайте цены на авиабилеты по популярным и экзотическим направлениям России и мира. Фильтры по пересадкам, багажу и оплате картами РФ — без скрытых комиссий.',
+    'Сравнивайте цены на авиабилеты по популярным, экзотическим и азиатским направлениям. Фильтры по пересадкам, багажу и оплате картами РФ — без скрытых комиссий.',
 };
 
 export default function HomePage() {
   const featuredRoutes = POPULAR_ROUTES.slice(0, 8);
   const exoticRoutes = EXOTIC_ROUTES.slice(0, 8);
+  const asiaRoutes = ASIA_ROUTES.slice(0, 8);
 
   return (
     <>
@@ -131,6 +132,45 @@ export default function HomePage() {
                 <Link href={`/flights/${route.slug}`} className="card card--hover route-card">
                   <div>
                     <span className="badge badge--green" style={{ marginBottom: '8px' }}>
+                      {route.origin} → {route.destination}
+                    </span>
+                    <h3 className="route-card__title">
+                      {route.originName} — {route.destinationName}
+                    </h3>
+                    <p className="route-card__meta" style={{ marginTop: '6px' }}>
+                      {route.country} · в пути {route.avgDuration}
+                    </p>
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
+                    Смотреть календарь цен →
+                  </span>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section section--compact">
+        <div className="container">
+          <div className="section__header">
+            <div>
+              <h2 className="section__title">Восточная и Юго-Восточная Азия</h2>
+              <p className="section__subtitle">
+                Япония, Китай, Бали, Филиппины, Малайзия, Таиланд, КНДР и Южная Корея — прямые и выгодные стыковочные рейсы
+              </p>
+            </div>
+            <Link href="/flights#asia" className="btn btn--secondary btn--sm">
+              Смотреть остальную Азию →
+            </Link>
+          </div>
+
+          <div className="grid-12">
+            {asiaRoutes.map((route) => (
+              <div key={route.slug} className="col-12 col-sm-6 col-lg-3">
+                <Link href={`/flights/${route.slug}`} className="card card--hover route-card">
+                  <div>
+                    <span className="badge badge--amber" style={{ marginBottom: '8px' }}>
                       {route.origin} → {route.destination}
                     </span>
                     <h3 className="route-card__title">
