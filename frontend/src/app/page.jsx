@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import SearchForm from '../components/SearchForm.jsx';
 import { CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../lib/routesCatalog.js';
-import { SITE_CONFIG } from '../lib/formatters.js';
+import { SITE_CONFIG, pluralizeRu } from '../lib/formatters.js';
 
 export const metadata = {
   title: `${SITE_CONFIG.brandName} — Поиск дешёвых авиабилетов и календарь цен`,
@@ -81,7 +81,8 @@ export default function HomePage() {
               </p>
             </div>
             <Link href="/flights" className="btn btn--secondary btn--sm">
-              Все {CURATED_ROUTES.length} направлений →
+              Все {CURATED_ROUTES.length}{' '}
+              {pluralizeRu(CURATED_ROUTES.length, 'направление', 'направления', 'направлений')} →
             </Link>
           </div>
 
