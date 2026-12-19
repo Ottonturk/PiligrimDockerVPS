@@ -70,13 +70,14 @@ export default function SearchResultsClient({
   travelClass = 'ECONOMY',
   refreshKey = '',
 }) {
-  const { telegramUserId } = useTelegram();
+  const { isTma, telegramUserId, openPartnerLink } = useTelegram();
   const [sortBy, setSortBy] = useState('smart_score');
   const [directOnly, setDirectOnly] = useState(false);
   const [withBaggage, setWithBaggage] = useState(false);
   const [paymentRegion, setPaymentRegion] = useState('');
   const [manualRefreshTick, setManualRefreshTick] = useState(0);
   const [rawFlights, setRawFlights] = useState([]);
+  const [liveFallback, setLiveFallback] = useState(null);
   const [loading, setLoading] = useState(true);
   const [streamStatus, setStreamStatus] = useState('');
   const [error, setError] = useState('');
@@ -93,6 +94,7 @@ export default function SearchResultsClient({
     const forceRefresh = Boolean(refreshKey) || manualRefreshTick > 0;
     setLoading(true);
     setError('');
+    setLiveFallback(null);
     setStreamStatus(
       forceRefresh ? 'Обновляем выдачу у партнёров...' : 'Опрашиваем подключённых партнёров...'
     );
@@ -136,6 +138,13 @@ export default function SearchResultsClient({
           setRawFlights([]);
         } else {
           setRawFlights(Array.isArray(data.items) ? data.items : []);
+          if (data.liveSearchRedirectUrl) {
+            setLiveFallback({
+              url: data.liveSearchRedirectUrl,
+              label: data.liveSearchLabel || 'Aviasales',
+              isWhiteLabel: Boolean(data.liveSearchIsWhiteLabel),
+            });
+          }
           setStreamStatus('');
         }
       } catch {
@@ -171,9 +180,19 @@ export default function SearchResultsClient({
       } catch {}
     });
 
-    es.addEventListener('done', () => {
+    es.addEventListener('done', (event) => {
       if (cancelled) return;
       receivedAnyEvent = true;
+      try {
+        const donePayload = JSON.parse(event.data);
+        if (donePayload?.liveSearchRedirectUrl) {
+          setLiveFallback({
+            url: donePayload.liveSearchRedirectUrl,
+            label: donePayload.liveSearchLabel || 'Aviasales',
+            isWhiteLabel: Boolean(donePayload.liveSearchIsWhiteLabel),
+          });
+        }
+      } catch {}
       setLoading(false);
       setStreamStatus('');
       es.close();
@@ -335,18 +354,66 @@ export default function SearchResultsClient({
           </div>
         ) : flights.length === 0 && !error ? (
           <div className="card">
-            <h3 style={{ margin: '0 0 8px' }}>Подходящих рейсов не найдено</h3>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-              Попробуйте отключить часть фильтров (например, «Только с багажом» или «Только прямые»)
-              или выбрать соседнюю дату в полосе выше.
+            <h3 style={{ margin: '0 0 8px' }}>В быстром кэше подходящих рейсов не нашлось</h3>
+            <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>
+              Попробуйте отключить часть фильтров, выбрать соседнюю дату в полосе выше или откройте
+              полный живой поиск всех авиакомпаний на эту дату.
             </p>
+            {liveFallback?.url && (
+              <a
+                href={liveFallback.url}
+                target="_blank"
+                rel="nofollow sponsored noopener noreferrer"
+                className="btn btn--primary"
+                onClick={(e) => {
+                  if (isTma) {
+                    e.preventDefault();
+                    openPartnerLink(liveFallback.url);
+                  }
+                }}
+              >
+                Показать все живые рейсы ({liveFallback.label}) →
+              </a>
+            )}
           </div>
         ) : (
-          <div className="flight-list">
-            {flights.map((flight) => (
-              <FlightCard key={flight.flightHash} flight={flight} />
-            ))}
-          </div>
+          <>
+            <div className="flight-list">
+              {flights.map((flight) => (
+                <FlightCard key={flight.flightHash} flight={flight} />
+              ))}
+            </div>
+
+            {!loading && liveFallback?.url && (
+              <div className="card live-fallback-card">
+                <div>
+                  <h3 className="live-fallback-card__title">
+                    Нужно больше рейсов и все авиакомпании на {formatShortDate(departureDate)}?
+                  </h3>
+                  <p className="live-fallback-card__text">
+                    Выше показаны лучшие найденные в быстром кэше тарифы. Откройте полный живой
+                    поиск, чтобы увидеть все доступные вылеты, стыковки и наличие мест в реальном
+                    времени — без наценок и комиссий.
+                  </p>
+                </div>
+                <a
+                  href={liveFallback.url}
+                  target="_blank"
+                  rel="nofollow sponsored noopener noreferrer"
+                  className="btn btn--primary"
+                  style={{ flexShrink: 0 }}
+                  onClick={(e) => {
+                    if (isTma) {
+                      e.preventDefault();
+                      openPartnerLink(liveFallback.url);
+                    }
+                  }}
+                >
+                  Все живые рейсы ({liveFallback.label}) →
+                </a>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

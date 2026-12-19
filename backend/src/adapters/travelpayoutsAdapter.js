@@ -5,6 +5,87 @@ import { buildFlightHash, minutesToIsoDuration, normalizeFlightNumber } from '..
 
 const CALENDAR_CACHE_TTL_SEC = 21600; // 6 часов для кэшированных цен календаря
 
+/**
+ * Карта мегаполисов с несколькими пассажирскими аэропортами.
+ * Travelpayouts Data API v3 кэширует one-way билеты отдельно по каждому аэропорту,
+ * поэтому опрос конкретных аэропортов хаба заметно расширяет выборку рейсов.
+ */
+const MULTI_AIRPORT_HUBS = {
+  MOW: ['SVO', 'VKO', 'DME'],
+  IST: ['IST', 'SAW'],
+  DXB: ['DXB', 'DWC'],
+  LON: ['LHR', 'LGW', 'STN'],
+  PAR: ['CDG', 'ORY'],
+  NYC: ['JFK', 'EWR', 'LGA'],
+  TYO: ['HND', 'NRT'],
+  MIL: ['MXP', 'BGY', 'LIN'],
+  ROM: ['FCO', 'CIA'],
+  BKK: ['BKK', 'DMK'],
+  SEL: ['ICN', 'GMP'],
+  SHA: ['PVG', 'SHA'],
+  BJS: ['PEK', 'PKX'],
+};
+
+/**
+ * Возвращает список дополнительных пар (аэропорт вылета -> аэропорт прилёта)
+ * для мульти-аэропортовых мегаполисов (ограничено maxPairs для высокой скорости).
+ */
+export function getHubAirportPairs(origin, destination, maxPairs = 6) {
+  const o = String(origin || '').trim().toUpperCase();
+  const d = String(destination || '').trim().toUpperCase();
+  const originAirports = MULTI_AIRPORT_HUBS[o] || [o];
+  const destAirports = MULTI_AIRPORT_HUBS[d] || [d];
+
+  if (originAirports.length === 1 && destAirports.length === 1) {
+    return [];
+  }
+
+  const pairs = [];
+  for (const oa of originAirports) {
+    for (const da of destAirports) {
+      if (oa === o && da === d) continue;
+      if (oa === da) continue;
+      pairs.push({ origin: oa, destination: da });
+      if (pairs.length >= maxPairs) return pairs;
+    }
+  }
+  return pairs;
+}
+
+/**
+ * Формирует ссылку на полный живой поиск рейсов по маршруту и дате:
+ * - если настроен White Label поддомен (TRAVELPAYOUTS_WHITELABEL_HOST, например tickets.piligrim.io),
+ *   ведёт на https://<whitelabel>/flights/<slug>;
+ * - иначе ведёт через партнёрский роутер tp.media/r (или aviasales.ru/search/<slug>?marker=...).
+ */
+export function buildLiveSearchFallback({ origin, destination, departureDate, returnDate = null, adults = 1 }) {
+  const slug = makeFallbackSlug({ origin, destination, departureDate, returnDate, adults });
+  const wlHost = (process.env.TRAVELPAYOUTS_WHITELABEL_HOST || config.travelpayouts.whiteLabelHost || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .toLowerCase();
+
+  if (wlHost) {
+    const wlUrl = new URL(`https://${wlHost}/flights/${slug}`);
+    const marker = (process.env.TRAVELPAYOUTS_MARKER || config.travelpayouts.marker || '').trim();
+    if (marker) {
+      wlUrl.searchParams.set('marker', marker);
+    }
+    return {
+      url: wlUrl.toString(),
+      label: wlHost,
+      isWhiteLabel: true,
+    };
+  }
+
+  return {
+    url: buildAviasalesAffiliateUrl(`/search/${slug}`, slug),
+    label: 'Aviasales',
+    isWhiteLabel: false,
+  };
+}
+
 function getTravelpayoutsToken() {
   return (process.env.TRAVELPAYOUTS_TOKEN || config.travelpayouts.token || '').trim();
 }
@@ -404,10 +485,10 @@ export async function searchTravelpayoutsFlights({
   const cur = String(currencyCode || 'rub').toLowerCase();
   const base = config.travelpayouts.apiBase;
 
-  const makeV3Url = (directFlag) => {
+  const makeV3Url = (directFlag, reqOrigin = o, reqDest = d) => {
     const query = new URLSearchParams({
-      origin: o,
-      destination: d,
+      origin: reqOrigin,
+      destination: reqDest,
       departure_at: departureDate,
       unique: 'false',
       sorting: 'price',
@@ -437,7 +518,7 @@ export async function searchTravelpayoutsFlights({
     );
   }
 
-  // В одну сторону: параллельно собираем v3 (all + direct), v1/prices/cheap (0/1/2 пересадки) и v2/prices/latest
+  // В одну сторону: параллельно собираем v3 (all + direct), аэропорты мегаполисов, v1/prices/cheap и v2/prices/latest
   const monthStart = `${departureDate.slice(0, 7)}-01`;
   const v1CheapParams = new URLSearchParams({
     origin: o,
@@ -459,23 +540,31 @@ export async function searchTravelpayoutsFlights({
     token,
   });
 
-  const [v3AllRes, v3DirectRes, v1CheapRes, v2LatestRes] = await Promise.allSettled([
+  const hubPairs = getHubAirportPairs(o, d, 6);
+  const hubRequests = hubPairs.map((pair) => fetchTravelpayoutsJson(makeV3Url(false, pair.origin, pair.destination), token));
+
+  const [v3AllRes, v3DirectRes, v1CheapRes, v2LatestRes, ...hubResults] = await Promise.allSettled([
     fetchTravelpayoutsJson(makeV3Url(false), token),
     fetchTravelpayoutsJson(makeV3Url(true), token),
     fetchTravelpayoutsJson(`${base}/v1/prices/cheap?${v1CheapParams.toString()}`, token),
     fetchTravelpayoutsJson(`${base}/v2/prices/latest?${v2LatestParams.toString()}`, token),
+    ...hubRequests,
   ]);
 
-  if (
-    v3AllRes.status === 'rejected' &&
-    v3DirectRes.status === 'rejected' &&
-    v1CheapRes.status === 'rejected' &&
-    v2LatestRes.status === 'rejected'
-  ) {
+  const anySucceeded = [v3AllRes, v3DirectRes, v1CheapRes, v2LatestRes, ...hubResults].some(
+    (r) => r.status === 'fulfilled'
+  );
+  if (!anySucceeded) {
     throw v3AllRes.reason;
   }
 
-  const v3All = v3AllRes.status === 'fulfilled' && Array.isArray(v3AllRes.value?.data) ? v3AllRes.value.data : [];
+  const hubTickets = hubResults.flatMap((r) =>
+    r.status === 'fulfilled' && Array.isArray(r.value?.data) ? r.value.data : []
+  );
+  const v3All = [
+    ...(v3AllRes.status === 'fulfilled' && Array.isArray(v3AllRes.value?.data) ? v3AllRes.value.data : []),
+    ...hubTickets,
+  ];
   const v3Direct =
     v3DirectRes.status === 'fulfilled' && Array.isArray(v3DirectRes.value?.data) ? v3DirectRes.value.data : [];
   const v1CheapMap = v1CheapRes.status === 'fulfilled' ? v1CheapRes.value?.data || null : null;
