@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURATED_ROUTES, getAllRouteSlugs, getRouteBySlug } from '../src/lib/routesCatalog.js';
+import { CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES, getAllRouteSlugs, getRouteBySlug } from '../src/lib/routesCatalog.js';
 import {
   formatIsoDuration,
   formatMonthTitle,
@@ -11,9 +11,11 @@ import {
   normalizeSiteUrl,
 } from '../src/lib/formatters.js';
 
-test('curated routes catalog has valid unique slugs and FAQ content', () => {
+test('curated routes catalog has valid unique slugs, exotic section, and FAQ content', () => {
   const slugs = getAllRouteSlugs();
-  assert.ok(slugs.length >= 10);
+  assert.equal(POPULAR_ROUTES.length, 16);
+  assert.equal(EXOTIC_ROUTES.length, 8);
+  assert.equal(slugs.length, 24);
   assert.equal(new Set(slugs).size, slugs.length);
 
   const mowIst = getRouteBySlug('mow-ist');
@@ -21,6 +23,14 @@ test('curated routes catalog has valid unique slugs and FAQ content', () => {
   assert.equal(mowIst.origin, 'MOW');
   assert.equal(mowIst.destination, 'IST');
   assert.ok(mowIst.faq.length >= 3);
+
+  const expectedExotic = ['mow-sez', 'mow-mle', 'mow-dar', 'mow-add', 'mow-jnb', 'mow-tyo', 'mow-sll', 'mow-sct'];
+  for (const slug of expectedExotic) {
+    const r = getRouteBySlug(slug);
+    assert.ok(r, `Missing exotic route: ${slug}`);
+    assert.equal(r.category, 'exotic');
+    assert.ok(r.faq.length >= 3);
+  }
 
   // Неизвестный маршрут возвращает null (страница отдаёт 404 — защита от дорвея)
   assert.equal(getRouteBySlug('aaa-zzz'), null);
