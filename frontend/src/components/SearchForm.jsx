@@ -277,7 +277,7 @@ export default function SearchForm({
         <div className="field">
           <div className="field__label-row">
             <label className="field__label" htmlFor="return-date">
-              Обратно (необяз.)
+              {returnDate ? 'Обратно' : 'Обратно (необяз.)'}
             </label>
             {returnDate && (
               <button
