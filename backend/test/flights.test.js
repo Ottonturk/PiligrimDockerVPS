@@ -10,7 +10,11 @@ import {
 } from '../src/adapters/travelpayoutsAdapter.js';
 import { convertToBaseRub, parseCbrXmlRates } from '../src/services/currencyService.js';
 import { parseIsoDurationToMinutes, rankFlights } from '../src/services/rankingService.js';
-import { searchLocations } from '../src/services/locationsService.js';
+import {
+  convertEnToRuLayout,
+  mergeRemoteReferenceData,
+  searchLocations,
+} from '../src/services/locationsService.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../src/services/searchAggregator.js';
 
 test('parseIsoDurationToMinutes and minutesToIsoDuration round-trip cleanly', () => {
@@ -209,7 +213,7 @@ test('provider priority & cross-provider deduplication (Aviasales default, Amade
   process.env.ENABLE_AMADEUS = 'false';
 });
 
-test('searchLocations finds Russian, English, and exact IATA queries', async () => {
+test('searchLocations finds Russian, English, exact IATA, and wrong keyboard layout queries', async () => {
   const byRu = await searchLocations('моск', 5);
   assert.equal(byRu[0].code, 'MOW');
 
@@ -218,6 +222,55 @@ test('searchLocations finds Russian, English, and exact IATA queries', async () 
 
   const byEn = await searchLocations('dubai', 5);
   assert.equal(byEn[0].code, 'DXB');
+
+  // Автоисправление раскладки клавиатуры: "vjcrdf" -> "москва", "cnfv,ek" -> "стамбул"
+  assert.equal(convertEnToRuLayout('vjcrdf'), 'москва');
+  const byWrongLayout = await searchLocations('vjcrdf', 5);
+  assert.equal(byWrongLayout[0].code, 'MOW');
+
+  const byWrongLayoutIst = await searchLocations('cnfv,ek', 5);
+  assert.equal(byWrongLayoutIst[0].code, 'IST');
+});
+
+test('mergeRemoteReferenceData merges Russian countries, cities, flightable airports, and airlines', () => {
+  const merged = mergeRemoteReferenceData({
+    countries: [{ code: 'JP', name: 'Япония' }],
+    cities: [{ code: 'TYO', name: 'Токио', name_translations: { en: 'Tokyo' }, country_code: 'JP' }],
+    airports: [
+      {
+        code: 'NRT',
+        name: 'Нарита',
+        name_translations: { en: 'Narita' },
+        city_code: 'TYO',
+        country_code: 'JP',
+        flightable: true,
+        iata_type: 'airport',
+      },
+      {
+        code: 'XXX',
+        name: 'Закрытый аэродром',
+        city_code: 'TYO',
+        country_code: 'JP',
+        flightable: false,
+        iata_type: 'airport',
+      },
+    ],
+    airlines: [{ code: 'JL', name: 'Japan Airlines' }],
+  });
+
+  const tokyo = merged.locations.find((l) => l.code === 'TYO');
+  assert.ok(tokyo);
+  assert.equal(tokyo.nameRu, 'Токио');
+  assert.equal(tokyo.countryRu, 'Япония');
+
+  const narita = merged.locations.find((l) => l.code === 'NRT');
+  assert.ok(narita);
+  assert.equal(narita.cityRu, 'Токио');
+  assert.equal(narita.type, 'airport');
+
+  // Нелетабельный аэропорт отфильтрован
+  assert.equal(merged.locations.find((l) => l.code === 'XXX'), undefined);
+  assert.equal(merged.airlines.JL, 'Japan Airlines');
 });
 
 async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
@@ -268,6 +321,8 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.equal(health.service, 'piligrim-flights-backend');
     assert.deepEqual(health.providers, ['aviasales']);
     assert.equal(health.travelpayoutsMode, 'mock');
+    assert.ok(health.directory.locationsCount >= 40);
+    assert.ok(health.directory.airlinesCount >= 20);
 
     // 2. Locations autocomplete API
     const locRes = await fetch(`${baseUrl}/api/v1/locations?q=${encodeURIComponent('стамбул')}&limit=5`);

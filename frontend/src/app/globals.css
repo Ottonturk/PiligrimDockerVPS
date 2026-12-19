@@ -922,6 +922,109 @@ html.is-tma .hero {
   color: var(--text-muted);
 }
 
+/* Month Switcher Tabs & Nearby ±3 Days Strip */
+.month-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+  scrollbar-width: thin;
+}
+
+.month-tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.month-tab--active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #ffffff;
+}
+
+.nearby-strip {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.nearby-strip__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.nearby-strip__hint {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.nearby-strip__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.nearby-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.nearby-day:hover {
+  border-color: var(--brand-primary);
+  text-decoration: none;
+}
+
+.nearby-day--best {
+  background: var(--accent-green-bg);
+  border-color: var(--accent-green);
+}
+
+.nearby-day--active {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px rgba(29, 111, 226, 0.2);
+  background: var(--bg-subtle);
+}
+
+.nearby-day__date {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.nearby-day__price {
+  font-size: 13px;
+  font-weight: 800;
+}
+
 /* Reference Table */
 .table-wrap {
   width: 100%;

@@ -1,17 +1,46 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatMonthTitle, formatPrice, formatShortDate, getStopsLabel } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
 
-export default function PriceCalendarGrid({ initialCalendar, origin, destination }) {
+function buildUpcomingMonths(startMonth, count = 6) {
+  const match = String(startMonth || '').match(/^(\d{4})-(\d{2})$/);
+  const now = new Date();
+  const baseYear = match ? Number(match[1]) : now.getUTCFullYear();
+  const baseMonthIdx = match ? Number(match[2]) - 1 : now.getUTCMonth();
+
+  // Начинаем с текущего месяца, если стартовый месяц был на +1 вперед
+  const currentMonthStr = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const months = [];
+  if (currentMonthStr < startMonth) {
+    months.push(currentMonthStr);
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    const dt = new Date(Date.UTC(baseYear, baseMonthIdx + i, 1));
+    const ym = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (!months.includes(ym)) months.push(ym);
+  }
+
+  return months.slice(0, count);
+}
+
+export default function PriceCalendarGrid({ initialCalendar, origin, destination, initialMonth = '' }) {
   const { isTma, openPartnerLink } = useTelegram();
   const [calendar, setCalendar] = useState(initialCalendar);
+  const [selectedMonth, setSelectedMonth] = useState(initialCalendar?.month || initialMonth);
   const [directOnly, setDirectOnly] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const monthOptions = useMemo(
+    () => buildUpcomingMonths(initialCalendar?.month || initialMonth, 6),
+    [initialCalendar?.month, initialMonth]
+  );
+
   const loadMonth = async (month, direct) => {
+    setSelectedMonth(month);
     setLoading(true);
     try {
       const res = await fetch(
@@ -27,29 +56,19 @@ export default function PriceCalendarGrid({ initialCalendar, origin, destination
     }
   };
 
-  if (!calendar || !Array.isArray(calendar.days) || calendar.days.length === 0) {
-    return (
-      <div className="card">
-        <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-          Кэш цен для выбранного месяца обновляется. Воспользуйтесь живым поиском выше, чтобы
-          получить актуальные предложения.
-        </p>
-      </div>
-    );
-  }
-
-  const minPrice = calendar.stats?.minPrice;
+  const days = Array.isArray(calendar?.days) ? calendar.days : [];
+  const minPrice = calendar?.stats?.minPrice;
 
   return (
     <div className="card">
       <div className="section__header" style={{ marginBottom: '14px' }}>
         <div>
           <h2 className="section__title" style={{ fontSize: '20px' }}>
-            Календарь низких цен — {formatMonthTitle(calendar.month)}
+            Календарь низких цен — {formatMonthTitle(selectedMonth)}
           </h2>
           <p className="section__subtitle">
-            Минимальные найденные тарифы по дням месяца. Нажмите на дату, чтобы сравнить рейсы или
-            перейти к билету.
+            Минимальные найденные тарифы по дням месяца. Выберите месяц или нажмите на дату для
+            сравнения рейсов.
           </p>
         </div>
 
@@ -61,71 +80,99 @@ export default function PriceCalendarGrid({ initialCalendar, origin, destination
             onChange={(e) => {
               const nextDirect = e.target.checked;
               setDirectOnly(nextDirect);
-              loadMonth(calendar.month, nextDirect);
+              loadMonth(selectedMonth, nextDirect);
             }}
           />
           <span>Только прямые</span>
         </label>
       </div>
 
-      <div className="stats-strip">
-        <div className="stat-box">
-          <div className="stat-box__label">Минимальная цена</div>
-          <div className="stat-box__value">
-            {calendar.stats?.minPrice ? formatPrice(calendar.stats.minPrice, calendar.currency) : '—'}
-          </div>
-        </div>
-        <div className="stat-box">
-          <div className="stat-box__label">Средняя цена в месяце</div>
-          <div className="stat-box__value">
-            {calendar.stats?.avgPrice ? formatPrice(calendar.stats.avgPrice, calendar.currency) : '—'}
-          </div>
-        </div>
-        <div className="stat-box">
-          <div className="stat-box__label">Прямой рейс от</div>
-          <div className="stat-box__value">
-            {calendar.stats?.directMinPrice
-              ? formatPrice(calendar.stats.directMinPrice, calendar.currency)
-              : '—'}
-          </div>
-        </div>
+      <div className="month-tabs" role="tablist" aria-label="Выбор месяца календаря цен">
+        {monthOptions.map((ym) => (
+          <button
+            key={ym}
+            type="button"
+            role="tab"
+            aria-selected={ym === selectedMonth}
+            disabled={loading}
+            className={`month-tab${ym === selectedMonth ? ' month-tab--active' : ''}`}
+            onClick={() => {
+              if (ym !== selectedMonth) loadMonth(ym, directOnly);
+            }}
+          >
+            {formatMonthTitle(ym)}
+          </button>
+        ))}
       </div>
 
-      <div className="calendar-grid" style={{ opacity: loading ? 0.6 : 1 }}>
-        {calendar.days.map((day) => {
-          const isBest = minPrice && day.price <= minPrice * 1.05;
-          const searchHref = `/search?origin=${origin}&destination=${destination}&departureDate=${day.date}&adults=1`;
-
-          return (
-            <div key={day.date} className={`calendar-day${isBest ? ' calendar-day--best' : ''}`}>
-              <Link href={searchHref} style={{ color: 'inherit', textDecoration: 'none' }}>
-                <div className="calendar-day__date">{formatShortDate(day.date)}</div>
-                <div className="calendar-day__price">{formatPrice(day.price, day.currency)}</div>
-                <div className="calendar-day__meta">
-                  {day.airlineName || day.airline} · {getStopsLabel(day.transfers)}
-                </div>
-              </Link>
-
-              {day.redirectUrl && (
-                <a
-                  href={day.redirectUrl}
-                  target="_blank"
-                  rel="nofollow sponsored noopener noreferrer"
-                  style={{ fontSize: '12px', fontWeight: 600 }}
-                  onClick={(e) => {
-                    if (isTma) {
-                      e.preventDefault();
-                      openPartnerLink(day.redirectUrl);
-                    }
-                  }}
-                >
-                  К билету →
-                </a>
-              )}
+      {days.length === 0 ? (
+        <p style={{ margin: '12px 0 0', color: 'var(--text-secondary)', fontSize: '14px' }}>
+          {loading
+            ? 'Загружаем цены на выбранный месяц...'
+            : 'Для этого месяца пока нет кэшированных цен за последние 48 часов. Выберите другой месяц или воспользуйтесь формой поиска выше.'}
+        </p>
+      ) : (
+        <>
+          <div className="stats-strip">
+            <div className="stat-box">
+              <div className="stat-box__label">Минимальная цена</div>
+              <div className="stat-box__value">
+                {calendar.stats?.minPrice ? formatPrice(calendar.stats.minPrice, calendar.currency) : '—'}
+              </div>
             </div>
-          );
-        })}
-      </div>
+            <div className="stat-box">
+              <div className="stat-box__label">Средняя цена в месяце</div>
+              <div className="stat-box__value">
+                {calendar.stats?.avgPrice ? formatPrice(calendar.stats.avgPrice, calendar.currency) : '—'}
+              </div>
+            </div>
+            <div className="stat-box">
+              <div className="stat-box__label">Прямой рейс от</div>
+              <div className="stat-box__value">
+                {calendar.stats?.directMinPrice
+                  ? formatPrice(calendar.stats.directMinPrice, calendar.currency)
+                  : '—'}
+              </div>
+            </div>
+          </div>
+
+          <div className="calendar-grid" style={{ opacity: loading ? 0.55 : 1 }}>
+            {days.map((day) => {
+              const isBest = minPrice && day.price <= minPrice * 1.05;
+              const searchHref = `/search?origin=${origin}&destination=${destination}&departureDate=${day.date}&adults=1`;
+
+              return (
+                <div key={day.date} className={`calendar-day${isBest ? ' calendar-day--best' : ''}`}>
+                  <Link href={searchHref} style={{ color: 'inherit', textDecoration: 'none' }}>
+                    <div className="calendar-day__date">{formatShortDate(day.date)}</div>
+                    <div className="calendar-day__price">{formatPrice(day.price, day.currency)}</div>
+                    <div className="calendar-day__meta">
+                      {day.airlineName || day.airline} · {getStopsLabel(day.transfers)}
+                    </div>
+                  </Link>
+
+                  {day.redirectUrl && (
+                    <a
+                      href={day.redirectUrl}
+                      target="_blank"
+                      rel="nofollow sponsored noopener noreferrer"
+                      style={{ fontSize: '12px', fontWeight: 600 }}
+                      onClick={(e) => {
+                        if (isTma) {
+                          e.preventDefault();
+                          openPartnerLink(day.redirectUrl);
+                        }
+                      }}
+                    >
+                      К билету →
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

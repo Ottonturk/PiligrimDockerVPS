@@ -4,6 +4,7 @@ import { checkDb, initDb, pool } from './db/pool.js';
 import { connectRedis, redis } from './db/redis.js';
 import { getEnabledProviderKeys } from './services/searchAggregator.js';
 import { isTravelpayoutsMockMode } from './adapters/travelpayoutsAdapter.js';
+import { getDirectoryStats, warmReferenceDirectories } from './services/locationsService.js';
 import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
@@ -37,6 +38,7 @@ app.get('/api/health', async (_req, res) => {
     service: 'piligrim-flights-backend',
     providers: getEnabledProviderKeys(),
     travelpayoutsMode: isTravelpayoutsMockMode() ? 'mock' : 'live',
+    directory: getDirectoryStats(),
     db: dbOk,
     redis: redisOk,
     timestamp: new Date().toISOString(),
@@ -82,6 +84,7 @@ app.use('/go', goRoutes);
 
 await initDb();
 await connectRedis();
+warmReferenceDirectories();
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Piligrim Flights backend listening on port ${PORT}`);
 });

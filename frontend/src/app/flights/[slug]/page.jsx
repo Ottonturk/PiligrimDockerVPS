@@ -112,6 +112,7 @@ export default async function RouteHubPage({ params }) {
 
           <PriceCalendarGrid
             initialCalendar={calendar}
+            initialMonth={targetMonth}
             origin={route.origin}
             destination={route.destination}
           />
