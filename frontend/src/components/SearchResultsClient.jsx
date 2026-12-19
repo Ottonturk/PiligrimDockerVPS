@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import { formatShortDate } from '../lib/formatters.js';
@@ -11,6 +11,55 @@ const SORT_OPTIONS = [
   { key: 'price_asc', label: 'Сначала дешёвые' },
   { key: 'duration_asc', label: 'Сначала быстрые' },
 ];
+
+/**
+ * Мгновенная клиентская фильтрация и сортировка уже загруженных карточек рейсов
+ * (без повторных запросов в API и без траты лимитов при переключении фильтров).
+ */
+function filterAndSortFlights(rawFlights, { directOnly, withBaggage, paymentRegion, sortBy }) {
+  const filtered = [];
+
+  for (const flight of rawFlights || []) {
+    if (directOnly && Number(flight.maxStops || 0) > 0) continue;
+
+    let offers = flight.offers || [];
+    if (withBaggage) {
+      offers = offers.filter((o) => o.baggageIncluded);
+    }
+    if (paymentRegion === 'RU' || paymentRegion === 'GLOBAL') {
+      offers = offers.filter((o) => o.paymentRegion === paymentRegion);
+    }
+    if (offers.length === 0) continue;
+
+    const sortedOffers = [...offers].sort(
+      (a, b) => Number(a.priceBaseRub ?? a.priceOriginal) - Number(b.priceBaseRub ?? b.priceOriginal)
+    );
+    const best = sortedOffers[0];
+
+    filtered.push({
+      ...flight,
+      offers: sortedOffers,
+      bestPrice: best.priceOriginal,
+      bestCurrency: best.currency,
+      bestPriceRub: Number(best.priceBaseRub ?? best.priceOriginal),
+    });
+  }
+
+  if (sortBy === 'price_asc') {
+    return filtered.sort(
+      (a, b) => a.bestPriceRub - b.bestPriceRub || (a.totalDurationMin || 0) - (b.totalDurationMin || 0)
+    );
+  }
+
+  if (sortBy === 'duration_asc') {
+    return filtered.sort(
+      (a, b) => (a.totalDurationMin || 0) - (b.totalDurationMin || 0) || a.bestPriceRub - b.bestPriceRub
+    );
+  }
+
+  // smart_score — используем серверный _score или рассчитываем локально
+  return filtered.sort((a, b) => (b._score ?? 0) - (a._score ?? 0) || a.bestPriceRub - b.bestPriceRub);
+}
 
 export default function SearchResultsClient({
   origin,
@@ -25,15 +74,16 @@ export default function SearchResultsClient({
   const [directOnly, setDirectOnly] = useState(false);
   const [withBaggage, setWithBaggage] = useState(false);
   const [paymentRegion, setPaymentRegion] = useState('');
-  const [flights, setFlights] = useState([]);
+  const [rawFlights, setRawFlights] = useState([]);
   const [loading, setLoading] = useState(true);
   const [streamStatus, setStreamStatus] = useState('');
   const [error, setError] = useState('');
 
+  // Запрос к бэкенду отправляется ТОЛЬКО при смене маршрута, дат, пассажиров или класса
   useEffect(() => {
     if (!origin || !destination || !departureDate) {
       setLoading(false);
-      setFlights([]);
+      setRawFlights([]);
       return;
     }
 
@@ -48,13 +98,10 @@ export default function SearchResultsClient({
       departureDate,
       adults: String(adults),
       travelClass,
-      sortBy,
-      directOnly: String(directOnly),
-      withBaggage: String(withBaggage),
-      pageSize: '20',
+      sortBy: 'smart_score',
+      pageSize: '50',
     });
     if (returnDate) query.set('returnDate', returnDate);
-    if (paymentRegion) query.set('paymentRegion', paymentRegion);
 
     const runFallbackPost = async () => {
       try {
@@ -71,20 +118,17 @@ export default function SearchResultsClient({
             returnDate: returnDate || null,
             adults: Number(adults) || 1,
             travelClass,
-            sortBy,
-            directOnly,
-            withBaggage,
-            paymentRegion: paymentRegion || null,
-            pageSize: 20,
+            sortBy: 'smart_score',
+            pageSize: 50,
           }),
         });
         const data = await res.json();
         if (cancelled) return;
         if (!res.ok) {
           setError(data.error || 'Не удалось выполнить поиск рейсов.');
-          setFlights([]);
+          setRawFlights([]);
         } else {
-          setFlights(Array.isArray(data.items) ? data.items : []);
+          setRawFlights(Array.isArray(data.items) ? data.items : []);
           setStreamStatus('');
         }
       } catch {
@@ -109,7 +153,7 @@ export default function SearchResultsClient({
       receivedAnyEvent = true;
       try {
         const payload = JSON.parse(event.data);
-        setFlights(Array.isArray(payload.items) ? payload.items : []);
+        setRawFlights(Array.isArray(payload.items) ? payload.items : []);
         const doneCount = payload.meta?.completedProviders?.length || 1;
         const totalCount = payload.meta?.totalProviders || 1;
         setStreamStatus(
@@ -143,7 +187,12 @@ export default function SearchResultsClient({
       cancelled = true;
       es.close();
     };
-  }, [origin, destination, departureDate, returnDate, adults, travelClass, sortBy, directOnly, withBaggage, paymentRegion, telegramUserId]);
+  }, [origin, destination, departureDate, returnDate, adults, travelClass, telegramUserId]);
+
+  const flights = useMemo(
+    () => filterAndSortFlights(rawFlights, { directOnly, withBaggage, paymentRegion, sortBy }),
+    [rawFlights, directOnly, withBaggage, paymentRegion, sortBy]
+  );
 
   if (!origin || !destination || !departureDate) {
     return (
@@ -242,6 +291,12 @@ export default function SearchResultsClient({
           ))}
         </div>
 
+        {!loading && rawFlights.length > 0 && (
+          <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+            Показано {flights.length} из {rawFlights.length} найденных рейсов
+          </p>
+        )}
+
         {streamStatus && (
           <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>
             {streamStatus}
@@ -254,7 +309,7 @@ export default function SearchResultsClient({
           </div>
         )}
 
-        {loading && flights.length === 0 ? (
+        {loading && rawFlights.length === 0 ? (
           <div className="flight-list">
             <div className="skeleton" />
             <div className="skeleton" />
@@ -265,7 +320,7 @@ export default function SearchResultsClient({
             <h3 style={{ margin: '0 0 8px' }}>Подходящих рейсов не найдено</h3>
             <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
               Попробуйте отключить часть фильтров (например, «Только с багажом» или «Только прямые»)
-              или выбрать соседнюю дату вылета.
+              или выбрать соседнюю дату в полосе выше.
             </p>
           </div>
         ) : (

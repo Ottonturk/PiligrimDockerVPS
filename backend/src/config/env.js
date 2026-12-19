@@ -30,8 +30,9 @@ export const config = {
   botUsername: process.env.BOT_USERNAME || '',
   adminIds,
   rateLimit: {
-    perMinute: Number(process.env.RATE_LIMIT_PER_MINUTE) || 15,
-    perDay: Number(process.env.RATE_LIMIT_PER_DAY) || 40,
+    perMinute: Number(process.env.RATE_LIMIT_PER_MINUTE) || 30,
+    perDay: Number(process.env.RATE_LIMIT_PER_DAY) || 200,
+    calendarPerMinute: Number(process.env.CALENDAR_RATE_LIMIT_PER_MINUTE) || 60,
   },
   providers: {
     enableAmadeus: String(process.env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true',
