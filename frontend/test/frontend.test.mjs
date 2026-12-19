@@ -9,6 +9,7 @@ import {
   formatTime,
   getStopsLabel,
   normalizeSiteUrl,
+  pluralizeRu,
 } from '../src/lib/formatters.js';
 
 test('curated routes catalog has valid unique slugs, exotic section, and FAQ content', () => {
@@ -56,4 +57,8 @@ test('formatters render Russian prices, durations, dates, and stops cleanly', ()
   assert.equal(normalizeSiteUrl(''), 'https://piligrim.io');
   assert.equal(normalizeSiteUrl('piligrim.io/'), 'https://piligrim.io');
   assert.equal(normalizeSiteUrl('https://piligrim.io/'), 'https://piligrim.io');
+  assert.equal(pluralizeRu(1, 'направление', 'направления', 'направлений'), 'направление');
+  assert.equal(pluralizeRu(24, 'направление', 'направления', 'направлений'), 'направления');
+  assert.equal(pluralizeRu(14, 'направление', 'направления', 'направлений'), 'направлений');
+  assert.equal(pluralizeRu(25, 'направление', 'направления', 'направлений'), 'направлений');
 });

@@ -106,6 +106,16 @@ export function getStopsLabel(stops) {
   return `${count} пересадки`;
 }
 
+export function pluralizeRu(count, one, few, many) {
+  const n = Math.abs(Number(count) || 0);
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 19) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
 export function getProviderLabel(source = '') {
   const map = {
     aviasales: 'Aviasales (партнёры РФ)',
