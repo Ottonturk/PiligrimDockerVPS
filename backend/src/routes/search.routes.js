@@ -75,6 +75,8 @@ function validateFlightParams(input = {}) {
 
   const page = Math.max(1, Number(input.page) || 1);
   const pageSize = Math.min(50, Math.max(1, Number(input.pageSize) || 10));
+  const refreshRaw = String(input.refresh ?? '').trim().toLowerCase();
+  const refresh = input.refresh === true || refreshRaw === 'true' || refreshRaw === '1';
 
   return {
     params: {
@@ -91,8 +93,25 @@ function validateFlightParams(input = {}) {
       paymentRegion,
       page,
       pageSize,
+      refresh,
     },
   };
+}
+
+/**
+ * Контролируемый обход кэша Redis при повторном нажатии «Найти билеты» / «Обновить выдачу»:
+ * разрешаем до 5 принудительных обновлений за 5 минут на пользователя.
+ */
+async function allowCacheBypass(actor, requestedRefresh) {
+  if (!requestedRefresh) return false;
+  if (actor?.isAdmin) return true;
+  try {
+    const key = `rl:refresh:${actor?.key || 'anon'}`;
+    const count = await redis.incrWithExpire(key, 300);
+    return count <= 5;
+  } catch {
+    return false;
+  }
 }
 
 function appendSubId(rawUrl, subId) {
@@ -181,6 +200,7 @@ router.post('/', rateLimiter, async (req, res) => {
   upsertTelegramUser(req.actor, params.paymentRegion);
 
   try {
+    const bypassCache = await allowCacheBypass(req.actor, params.refresh);
     const [rawFlights, fxRates] = await Promise.all([
       aggregateFlightSearch({
         origin: params.origin,
@@ -190,6 +210,7 @@ router.post('/', rateLimiter, async (req, res) => {
         adults: params.adults,
         travelClass: params.travelClass,
         providers: params.providers,
+        bypassCache,
       }),
       getLiveFxRates(),
     ]);
@@ -264,7 +285,10 @@ router.get('/stream', rateLimiter, async (req, res) => {
   const domain = (process.env.DOMAIN_NAME || config.domainName).replace(/\/$/, '');
 
   try {
-    const fxRates = await getLiveFxRates();
+    const [fxRates, bypassCache] = await Promise.all([
+      getLiveFxRates(),
+      allowCacheBypass(req.actor, params.refresh),
+    ]);
     const finalRaw = await aggregateFlightSearch(
       {
         origin: params.origin,
@@ -274,6 +298,7 @@ router.get('/stream', rateLimiter, async (req, res) => {
         adults: params.adults,
         travelClass: params.travelClass,
         providers: params.providers,
+        bypassCache,
       },
       async (partialFlights, meta) => {
         if (clientClosed) return;

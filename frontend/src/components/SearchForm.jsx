@@ -108,6 +108,31 @@ export default function SearchForm({
   const [travelClass, setTravelClass] = useState(initialTravelClass || 'ECONOMY');
   const [error, setError] = useState('');
 
+  // Синхронизируем поля формы при навигации (например, при клике по соседней дате ±3 дня)
+  useEffect(() => {
+    if (initialOrigin) {
+      setOriginCode(initialOrigin);
+      setOriginText(initialOriginLabel || initialOrigin);
+    }
+  }, [initialOrigin, initialOriginLabel]);
+
+  useEffect(() => {
+    if (initialDestination) {
+      setDestCode(initialDestination);
+      setDestText(initialDestinationLabel || initialDestination);
+    }
+  }, [initialDestination, initialDestinationLabel]);
+
+  useEffect(() => {
+    if (initialDepartureDate) {
+      setDepartureDate(initialDepartureDate);
+    }
+  }, [initialDepartureDate]);
+
+  useEffect(() => {
+    setReturnDate(initialReturnDate || '');
+  }, [initialReturnDate]);
+
   const handleSwap = () => {
     setOriginCode(destCode);
     setOriginText(destText);
@@ -152,6 +177,8 @@ export default function SearchForm({
       departureDate,
       adults: String(adults),
       travelClass,
+      // Уникальный маркер запуска позволяет повторно запускать поиск по кнопке «Найти билеты» с теми же параметрами
+      _r: String(Date.now()),
     });
     if (returnDate) params.set('returnDate', returnDate);
 
@@ -206,31 +233,87 @@ export default function SearchForm({
         />
 
         <div className="field">
-          <label className="field__label" htmlFor="departure-date">
-            Туда
-          </label>
-          <input
-            id="departure-date"
-            type="date"
-            className="field__input"
-            value={departureDate}
-            onChange={(e) => setDepartureDate(e.target.value)}
-            required
-          />
+          <div className="field__label-row">
+            <label className="field__label" htmlFor="departure-date">
+              Туда
+            </label>
+            {departureDate && (
+              <button
+                type="button"
+                className="field__clear-link"
+                aria-label="Очистить дату вылета туда"
+                onClick={() => setDepartureDate('')}
+              >
+                Очистить
+              </button>
+            )}
+          </div>
+          <div className="date-field-wrap">
+            <input
+              id="departure-date"
+              type="date"
+              className="field__input date-field-wrap__input"
+              value={departureDate}
+              onChange={(e) => setDepartureDate(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setDepartureDate('');
+              }}
+              required
+            />
+            {departureDate && (
+              <button
+                type="button"
+                className="date-clear-btn"
+                title="Очистить дату вылета"
+                aria-label="Очистить дату вылета"
+                onClick={() => setDepartureDate('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor="return-date">
-            Обратно (необяз.)
-          </label>
-          <input
-            id="return-date"
-            type="date"
-            className="field__input"
-            value={returnDate}
-            min={departureDate || undefined}
-            onChange={(e) => setReturnDate(e.target.value)}
-          />
+          <div className="field__label-row">
+            <label className="field__label" htmlFor="return-date">
+              Обратно (необяз.)
+            </label>
+            {returnDate && (
+              <button
+                type="button"
+                className="field__clear-link"
+                aria-label="Очистить обратную дату"
+                onClick={() => setReturnDate('')}
+              >
+                Очистить
+              </button>
+            )}
+          </div>
+          <div className="date-field-wrap">
+            <input
+              id="return-date"
+              type="date"
+              className="field__input date-field-wrap__input"
+              value={returnDate}
+              min={departureDate || undefined}
+              onChange={(e) => setReturnDate(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setReturnDate('');
+              }}
+            />
+            {returnDate && (
+              <button
+                type="button"
+                className="date-clear-btn"
+                title="Убрать обратную дату (в одну сторону)"
+                aria-label="Убрать обратную дату"
+                onClick={() => setReturnDate('')}
+              >
+                ×
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="field">

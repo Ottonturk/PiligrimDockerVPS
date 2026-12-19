@@ -71,7 +71,16 @@ function mergeOffersIntoMap(groupedMap, normalizedItems) {
  * Агрегатор поиска авиабилетов с кэшированием в Redis и поддержкой SSE-стриминга
  */
 export async function aggregateFlightSearch(
-  { origin, destination, departureDate, returnDate = null, adults = 1, travelClass = 'ECONOMY', providers = [] },
+  {
+    origin,
+    destination,
+    departureDate,
+    returnDate = null,
+    adults = 1,
+    travelClass = 'ECONOMY',
+    providers = [],
+    bypassCache = false,
+  },
   onProgress = null
 ) {
   if (!origin || !destination || !departureDate) {
@@ -94,21 +103,23 @@ export async function aggregateFlightSearch(
     activeKeys
   );
 
-  // 1. Проверяем кэш Redis
-  const cached = await redis.get(cacheKey);
-  if (cached) {
-    try {
-      const parsed = JSON.parse(cached);
-      if (typeof onProgress === 'function') {
-        await onProgress(parsed, {
-          fromCache: true,
-          completedProviders: [...activeKeys],
-          totalProviders: activeKeys.length,
-        });
+  // 1. Проверяем кэш Redis (если не запрошено принудительное обновление bypassCache)
+  if (!bypassCache) {
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (typeof onProgress === 'function') {
+          await onProgress(parsed, {
+            fromCache: true,
+            completedProviders: [...activeKeys],
+            totalProviders: activeKeys.length,
+          });
+        }
+        return parsed;
+      } catch {
+        // Если кэш повреждён, продолжаем живой опрос
       }
-      return parsed;
-    } catch {
-      // Если кэш повреждён, продолжаем живой опрос
     }
   }
 
