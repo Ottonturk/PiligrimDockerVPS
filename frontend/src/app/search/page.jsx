@@ -22,6 +22,7 @@ export default async function SearchPage({ searchParams }) {
   const returnDate = String(params?.returnDate || '').trim();
   const adults = Number(params?.adults || 1);
   const travelClass = String(params?.travelClass || 'ECONOMY').trim().toUpperCase();
+  const refreshKey = String(params?._r || '').trim();
 
   return (
     <>
@@ -49,6 +50,7 @@ export default async function SearchPage({ searchParams }) {
             returnDate={returnDate}
             adults={adults}
             travelClass={travelClass}
+            refreshKey={refreshKey}
           />
         </div>
       </section>

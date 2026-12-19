@@ -251,7 +251,140 @@ function getMockTravelpayoutsFlights({ origin, destination, departureDate, retur
 }
 
 /**
- * Основной метод поиска билетов через Travelpayouts Data API v3 (prices_for_dates)
+ * Собирает и дедуплицирует билеты в одну сторону из нескольких Data API эндпоинтов Travelpayouts:
+ * - v3 prices_for_dates (direct=false + direct=true) — по 1 лучшему общему и прямому тарифу;
+ * - v1 prices/cheap — отдельные тарифы для 0, 1 и 2 пересадок с номерами рейсов;
+ * - v2 prices/latest — дополнительные найденные за 48ч варианты на точную дату.
+ */
+export function mergeOneWayTravelpayoutsSources({
+  v3All = [],
+  v3Direct = [],
+  v1CheapMap = null,
+  v2Latest = [],
+  origin,
+  destination,
+  departureDate,
+  currency = 'RUB',
+  adults = 1,
+}) {
+  const o = String(origin).toUpperCase();
+  const d = String(destination).toUpperCase();
+  const candidates = [];
+
+  for (const t of [...(v3All || []), ...(v3Direct || [])]) {
+    if (t && Number(t.price) > 0) {
+      candidates.push(normalizeTravelpayoutsTicket(t, { currency, adults }));
+    }
+  }
+
+  // v1/prices/cheap: { "0": { price, airline, flight_number, departure_at }, "1": ..., "2": ... }
+  const destBucket = v1CheapMap?.[d] || v1CheapMap;
+  if (destBucket && typeof destBucket === 'object') {
+    for (const [stopsKey, item] of Object.entries(destBucket)) {
+      if (!item || typeof item !== 'object' || Number(item.price) <= 0) continue;
+      const itemDate = String(item.departure_at || '').slice(0, 10);
+      if (itemDate && itemDate !== departureDate) continue;
+
+      const transfers = Number.isFinite(Number(stopsKey)) ? Number(stopsKey) : 0;
+      const slug = makeFallbackSlug({ origin: o, destination: d, departureDate, adults });
+      candidates.push(
+        normalizeTravelpayoutsTicket(
+          {
+            origin: o,
+            destination: d,
+            price: Number(item.price),
+            airline: item.airline || 'XX',
+            flight_number: item.flight_number || '0',
+            departure_at: item.departure_at || `${departureDate}T00:00:00`,
+            transfers,
+            duration_to: Number(item.duration || 0) || (transfers === 0 ? 210 : 360),
+            link: item.link || `/search/${slug}`,
+          },
+          { currency, adults }
+        )
+      );
+    }
+  }
+
+  // v2/prices/latest: отбираем записи на точную дату вылета
+  for (const item of v2Latest || []) {
+    if (!item || Number(item.value) <= 0) continue;
+    const itemDate = String(item.depart_date || '').slice(0, 10);
+    if (itemDate !== departureDate) continue;
+
+    const transfers = Math.max(0, Number(item.number_of_changes) || 0);
+    const durationMin = Number(item.duration || 0) || (transfers === 0 ? 210 : 360);
+    const slug = makeFallbackSlug({ origin: o, destination: d, departureDate, adults });
+    const carrier = item.airline ? String(item.airline).toUpperCase() : 'AV';
+
+    candidates.push(
+      normalizeTravelpayoutsTicket(
+        {
+          origin: o,
+          destination: d,
+          price: Number(item.value),
+          airline: carrier,
+          flight_number: item.flight_number || `L${transfers}${durationMin}`,
+          departure_at: item.departure_at || `${departureDate}T12:00:00`,
+          transfers,
+          duration_to: durationMin,
+          link: item.link || `/search/${slug}`,
+        },
+        { currency, adults }
+      )
+    );
+  }
+
+  // Дедупликация по flightHash и (авиакомпания + пересадки + цена), оставляя минимальную цену
+  const byHash = new Map();
+  const seenSignature = new Set();
+
+  for (const item of candidates) {
+    const seg = item.itineraries?.[0]?.segments?.[0];
+    const stops = item.itineraries?.[0]?.stops ?? 0;
+    const sig = `${seg?.carrierCode || ''}_${stops}_${Math.round(item.offer?.priceOriginal || 0)}`;
+
+    const existing = byHash.get(item.flightHash);
+    if (existing) {
+      if ((item.offer?.priceOriginal || Infinity) < (existing.offer?.priceOriginal || Infinity)) {
+        byHash.set(item.flightHash, item);
+      }
+      continue;
+    }
+
+    if (seenSignature.has(sig)) continue;
+    seenSignature.add(sig);
+    byHash.set(item.flightHash, item);
+  }
+
+  return Array.from(byHash.values()).sort(
+    (a, b) => (a.offer?.priceOriginal || 0) - (b.offer?.priceOriginal || 0)
+  );
+}
+
+async function fetchTravelpayoutsJson(url, token) {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'X-Access-Token': token,
+      'Accept-Encoding': 'gzip, deflate',
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Travelpayouts HTTP ${response.status}: ${errText.slice(0, 200)}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Основной метод поиска билетов через Travelpayouts Data API v3 (prices_for_dates).
+ * Для билетов в одну сторону (one_way=true) дополняем выдачу параллельными запросами
+ * (direct=true, v1/prices/cheap, v2/prices/latest), чтобы обходить ограничение группировки 1 запись/дата.
  */
 export async function searchTravelpayoutsFlights({
   origin,
@@ -266,50 +399,104 @@ export async function searchTravelpayoutsFlights({
   }
 
   const token = getTravelpayoutsToken();
-  const query = new URLSearchParams({
-    origin: String(origin).toUpperCase(),
-    destination: String(destination).toUpperCase(),
-    departure_at: departureDate,
-    unique: 'false',
+  const o = String(origin).toUpperCase();
+  const d = String(destination).toUpperCase();
+  const cur = String(currencyCode || 'rub').toLowerCase();
+  const base = config.travelpayouts.apiBase;
+
+  const makeV3Url = (directFlag) => {
+    const query = new URLSearchParams({
+      origin: o,
+      destination: d,
+      departure_at: departureDate,
+      unique: 'false',
+      sorting: 'price',
+      direct: directFlag ? 'true' : 'false',
+      market: 'ru',
+      currency: cur,
+      limit: '30',
+      page: '1',
+      one_way: returnDate ? 'false' : 'true',
+      token,
+    });
+    if (returnDate) {
+      query.set('return_at', returnDate);
+    }
+    return `${base}/aviasales/v3/prices_for_dates?${query.toString()}`;
+  };
+
+  // Туда-обратно: v3 prices_for_dates сам возвращает множество комбинаций
+  if (returnDate) {
+    const payload = await fetchTravelpayoutsJson(makeV3Url(false), token);
+    if (!payload?.success || !Array.isArray(payload.data)) {
+      return [];
+    }
+    const responseCurrency = String(payload.currency || currencyCode || 'RUB').toUpperCase();
+    return payload.data.map((ticket) =>
+      normalizeTravelpayoutsTicket(ticket, { currency: responseCurrency, adults })
+    );
+  }
+
+  // В одну сторону: параллельно собираем v3 (all + direct), v1/prices/cheap (0/1/2 пересадки) и v2/prices/latest
+  const monthStart = `${departureDate.slice(0, 7)}-01`;
+  const v1CheapParams = new URLSearchParams({
+    origin: o,
+    destination: d,
+    depart_date: departureDate,
+    currency: cur,
+    token,
+  });
+  const v2LatestParams = new URLSearchParams({
+    origin: o,
+    destination: d,
+    one_way: 'true',
+    period_type: 'month',
+    beginning_of_period: monthStart,
+    currency: cur,
+    limit: '100',
     sorting: 'price',
-    direct: 'false',
-    market: 'ru',
-    currency: String(currencyCode || 'rub').toLowerCase(),
-    limit: '30',
-    page: '1',
-    one_way: returnDate ? 'false' : 'true',
+    show_to_affiliates: 'true',
     token,
   });
 
-  if (returnDate) {
-    query.set('return_at', returnDate);
+  const [v3AllRes, v3DirectRes, v1CheapRes, v2LatestRes] = await Promise.allSettled([
+    fetchTravelpayoutsJson(makeV3Url(false), token),
+    fetchTravelpayoutsJson(makeV3Url(true), token),
+    fetchTravelpayoutsJson(`${base}/v1/prices/cheap?${v1CheapParams.toString()}`, token),
+    fetchTravelpayoutsJson(`${base}/v2/prices/latest?${v2LatestParams.toString()}`, token),
+  ]);
+
+  if (
+    v3AllRes.status === 'rejected' &&
+    v3DirectRes.status === 'rejected' &&
+    v1CheapRes.status === 'rejected' &&
+    v2LatestRes.status === 'rejected'
+  ) {
+    throw v3AllRes.reason;
   }
 
-  const url = `${config.travelpayouts.apiBase}/aviasales/v3/prices_for_dates?${query.toString()}`;
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: {
-      'X-Access-Token': token,
-      'Accept-Encoding': 'gzip, deflate',
-      Accept: 'application/json',
-    },
-    signal: AbortSignal.timeout(5000),
+  const v3All = v3AllRes.status === 'fulfilled' && Array.isArray(v3AllRes.value?.data) ? v3AllRes.value.data : [];
+  const v3Direct =
+    v3DirectRes.status === 'fulfilled' && Array.isArray(v3DirectRes.value?.data) ? v3DirectRes.value.data : [];
+  const v1CheapMap = v1CheapRes.status === 'fulfilled' ? v1CheapRes.value?.data || null : null;
+  const v2Latest =
+    v2LatestRes.status === 'fulfilled' && Array.isArray(v2LatestRes.value?.data) ? v2LatestRes.value.data : [];
+
+  const responseCurrency = String(
+    (v3AllRes.status === 'fulfilled' && v3AllRes.value?.currency) || currencyCode || 'RUB'
+  ).toUpperCase();
+
+  return mergeOneWayTravelpayoutsSources({
+    v3All,
+    v3Direct,
+    v1CheapMap,
+    v2Latest,
+    origin: o,
+    destination: d,
+    departureDate,
+    currency: responseCurrency,
+    adults,
   });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Travelpayouts prices_for_dates error (${response.status}): ${errText.slice(0, 200)}`);
-  }
-
-  const payload = await response.json();
-  if (!payload?.success || !Array.isArray(payload.data)) {
-    return [];
-  }
-
-  const responseCurrency = String(payload.currency || currencyCode || 'RUB').toUpperCase();
-  return payload.data.map((ticket) =>
-    normalizeTravelpayoutsTicket(ticket, { currency: responseCurrency, adults })
-  );
 }
 
 /**

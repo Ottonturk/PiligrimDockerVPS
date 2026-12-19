@@ -68,18 +68,20 @@ export default function SearchResultsClient({
   returnDate = '',
   adults = 1,
   travelClass = 'ECONOMY',
+  refreshKey = '',
 }) {
   const { telegramUserId } = useTelegram();
   const [sortBy, setSortBy] = useState('smart_score');
   const [directOnly, setDirectOnly] = useState(false);
   const [withBaggage, setWithBaggage] = useState(false);
   const [paymentRegion, setPaymentRegion] = useState('');
+  const [manualRefreshTick, setManualRefreshTick] = useState(0);
   const [rawFlights, setRawFlights] = useState([]);
   const [loading, setLoading] = useState(true);
   const [streamStatus, setStreamStatus] = useState('');
   const [error, setError] = useState('');
 
-  // Запрос к бэкенду отправляется ТОЛЬКО при смене маршрута, дат, пассажиров или класса
+  // Запрос к бэкенду отправляется при смене маршрута/дат/пассажиров ИЛИ при явном повторном запуске поиска
   useEffect(() => {
     if (!origin || !destination || !departureDate) {
       setLoading(false);
@@ -88,9 +90,12 @@ export default function SearchResultsClient({
     }
 
     let cancelled = false;
+    const forceRefresh = Boolean(refreshKey) || manualRefreshTick > 0;
     setLoading(true);
     setError('');
-    setStreamStatus('Опрашиваем подключённых партнёров...');
+    setStreamStatus(
+      forceRefresh ? 'Обновляем выдачу у партнёров...' : 'Опрашиваем подключённых партнёров...'
+    );
 
     const query = new URLSearchParams({
       origin,
@@ -102,6 +107,7 @@ export default function SearchResultsClient({
       pageSize: '50',
     });
     if (returnDate) query.set('returnDate', returnDate);
+    if (forceRefresh) query.set('refresh', 'true');
 
     const runFallbackPost = async () => {
       try {
@@ -120,6 +126,7 @@ export default function SearchResultsClient({
             travelClass,
             sortBy: 'smart_score',
             pageSize: 50,
+            refresh: forceRefresh,
           }),
         });
         const data = await res.json();
@@ -187,7 +194,7 @@ export default function SearchResultsClient({
       cancelled = true;
       es.close();
     };
-  }, [origin, destination, departureDate, returnDate, adults, travelClass, telegramUserId]);
+  }, [origin, destination, departureDate, returnDate, adults, travelClass, telegramUserId, refreshKey, manualRefreshTick]);
 
   const flights = useMemo(
     () => filterAndSortFlights(rawFlights, { directOnly, withBaggage, paymentRegion, sortBy }),
@@ -276,19 +283,30 @@ export default function SearchResultsClient({
           directOnly={directOnly}
         />
 
-        <div className="sort-tabs" role="tablist" aria-label="Сортировка билетов">
-          {SORT_OPTIONS.map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              role="tab"
-              aria-selected={sortBy === opt.key}
-              className={`sort-tab${sortBy === opt.key ? ' sort-tab--active' : ''}`}
-              onClick={() => setSortBy(opt.key)}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="results-toolbar">
+          <div className="sort-tabs" role="tablist" aria-label="Сортировка билетов" style={{ marginBottom: 0 }}>
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="tab"
+                aria-selected={sortBy === opt.key}
+                className={`sort-tab${sortBy === opt.key ? ' sort-tab--active' : ''}`}
+                onClick={() => setSortBy(opt.key)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            disabled={loading}
+            onClick={() => setManualRefreshTick((n) => n + 1)}
+          >
+            {loading ? 'Обновляем...' : '↻ Обновить выдачу'}
+          </button>
         </div>
 
         {!loading && rawFlights.length > 0 && (

@@ -7,6 +7,7 @@ import {
   buildAviasalesAffiliateUrl,
   estimateArrivalIso,
   isTravelpayoutsMockMode,
+  mergeOneWayTravelpayoutsSources,
 } from '../src/adapters/travelpayoutsAdapter.js';
 import { convertToBaseRub, parseCbrXmlRates } from '../src/services/currencyService.js';
 import { parseIsoDurationToMinutes, rankFlights } from '../src/services/rankingService.js';
@@ -271,6 +272,84 @@ test('mergeRemoteReferenceData merges Russian countries, cities, flightable airp
   // Нелетабельный аэропорт отфильтрован
   assert.equal(merged.locations.find((l) => l.code === 'XXX'), undefined);
   assert.equal(merged.airlines.JL, 'Japan Airlines');
+});
+
+test('mergeOneWayTravelpayoutsSources combines v3 all/direct, v1 cheap (0/1/2 stops), and v2 latest', () => {
+  const results = mergeOneWayTravelpayoutsSources({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2026-07-15',
+    currency: 'RUB',
+    v3All: [
+      {
+        origin: 'MOW',
+        destination: 'IST',
+        price: 12900,
+        airline: 'PC',
+        flight_number: '387',
+        departure_at: '2026-07-15T06:30:00+03:00',
+        transfers: 1,
+        duration_to: 360,
+        link: '/search/MOW1507IST1?t=PC',
+      },
+    ],
+    v3Direct: [
+      {
+        origin: 'MOW',
+        destination: 'IST',
+        price: 16500,
+        airline: 'SU',
+        flight_number: '2130',
+        departure_at: '2026-07-15T13:00:00+03:00',
+        transfers: 0,
+        duration_to: 210,
+        link: '/search/MOW1507IST1?t=SU',
+      },
+    ],
+    v1CheapMap: {
+      IST: {
+        0: {
+          price: 16500, // дубль SU-2130 — должен схлопнуться
+          airline: 'SU',
+          flight_number: '2130',
+          departure_at: '2026-07-15T13:00:00+03:00',
+        },
+        1: {
+          price: 14100,
+          airline: 'S7',
+          flight_number: '3741',
+          departure_at: '2026-07-15T08:15:00+03:00',
+        },
+        2: {
+          price: 11800,
+          airline: 'DP',
+          flight_number: '883',
+          departure_at: '2026-07-15T05:00:00+03:00',
+        },
+      },
+    },
+    v2Latest: [
+      {
+        depart_date: '2026-07-15',
+        value: 15200,
+        number_of_changes: 0,
+        duration: 225,
+        airline: 'TK',
+        flight_number: '414',
+      },
+      {
+        depart_date: '2026-07-16', // другая дата — должна быть отфильтрована
+        value: 9999,
+        number_of_changes: 0,
+        duration: 210,
+      },
+    ],
+  });
+
+  // Итого 5 уникальных рейсов (вместо 1) и отсортированы по цене
+  assert.equal(results.length, 5);
+  const prices = results.map((r) => r.offer.priceOriginal);
+  assert.deepEqual(prices, [11800, 12900, 14100, 15200, 16500]);
 });
 
 async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
