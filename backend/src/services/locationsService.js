@@ -66,6 +66,16 @@ const SEED_LOCATIONS = [
   { code: 'TYO', type: 'city', nameRu: 'Токио', nameEn: 'Tokyo', countryRu: 'Япония', countryCode: 'JP', popular: true },
   { code: 'SLL', type: 'city', nameRu: 'Салала', nameEn: 'Salalah', countryRu: 'Оман', countryCode: 'OM', popular: true },
   { code: 'SCT', type: 'city', nameRu: 'Сокотра', nameEn: 'Socotra', countryRu: 'Йемен', countryCode: 'YE', popular: true },
+  { code: 'TNR', type: 'city', nameRu: 'Антананариву', nameEn: 'Antananarivo', countryRu: 'Мадагаскар', countryCode: 'MG', popular: true },
+  { code: 'MNL', type: 'city', nameRu: 'Манила', nameEn: 'Manila', countryRu: 'Филиппины', countryCode: 'PH', popular: true },
+  { code: 'KUL', type: 'city', nameRu: 'Куала-Лумпур', nameEn: 'Kuala Lumpur', countryRu: 'Малайзия', countryCode: 'MY', popular: true },
+  { code: 'FNJ', type: 'city', nameRu: 'Пхеньян', nameEn: 'Pyongyang', countryRu: 'КНДР', countryCode: 'KP', popular: true },
+  { code: 'SEL', type: 'city', nameRu: 'Сеул', nameEn: 'Seoul', countryRu: 'Южная Корея', countryCode: 'KR', popular: true },
+  { code: 'SGN', type: 'city', nameRu: 'Хошимин', nameEn: 'Ho Chi Minh City', countryRu: 'Вьетнам', countryCode: 'VN', popular: true },
+  { code: 'PNH', type: 'city', nameRu: 'Пномпень', nameEn: 'Phnom Penh', countryRu: 'Камбоджа', countryCode: 'KH', popular: true },
+  { code: 'VTE', type: 'city', nameRu: 'Вьентьян', nameEn: 'Vientiane', countryRu: 'Лаос', countryCode: 'LA', popular: true },
+  { code: 'RGN', type: 'city', nameRu: 'Янгон', nameEn: 'Yangon', countryRu: 'Мьянма', countryCode: 'MM', popular: true },
+  { code: 'SIN', type: 'city', nameRu: 'Сингапур', nameEn: 'Singapore', countryRu: 'Сингапур', countryCode: 'SG', popular: true },
 ];
 
 const SEED_AIRLINES = {
