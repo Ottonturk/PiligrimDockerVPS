@@ -13,6 +13,19 @@ function getClientIp(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
+function isTrustedInternalSsr(req) {
+  // Внешние запросы через Caddy всегда несут x-forwarded-for; внутренние SSR-запросы идут напрямую на backend:3000
+  if (req.header('x-forwarded-for')) return false;
+  if (req.header('x-internal-service') !== 'frontend') return false;
+
+  const expectedToken = (process.env.INTERNAL_API_SECRET || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (!expectedToken) {
+    return process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development';
+  }
+  const providedToken = String(req.header('x-internal-token') || '').trim();
+  return Boolean(providedToken && providedToken === expectedToken);
+}
+
 function resolveActor(req) {
   const rawTelegramId = req.header('X-Telegram-User-Id');
   const trimmedTg = rawTelegramId ? String(rawTelegramId).trim() : '';
@@ -36,48 +49,83 @@ function resolveActor(req) {
   };
 }
 
-export async function rateLimiter(req, res, next) {
-  const actor = resolveActor(req);
-  req.actor = actor;
+export function createRateLimiter({
+  bucket = 'search',
+  perMinute = config.rateLimit.perMinute,
+  perDay = config.rateLimit.perDay,
+  skipInternalSsr = false,
+  trackDailyUsage = true,
+} = {}) {
+  return async function rateLimitMiddleware(req, res, next) {
+    const actor = resolveActor(req);
+    req.actor = actor;
 
-  if (actor.isAdmin) {
+    if (actor.isAdmin) {
+      return next();
+    }
+
+    if (skipInternalSsr && isTrustedInternalSsr(req)) {
+      return next();
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const minuteKey = `rl:${bucket}:min:${actor.key}`;
+    const dayKey = `rl:${bucket}:day:${today}:${actor.key}`;
+
+    try {
+      if (perMinute > 0) {
+        const minuteCount = await redis.incrWithExpire(minuteKey, 60);
+        if (minuteCount > perMinute) {
+          return res.status(429).json({
+            error: 'Слишком много запросов. Подождите минуту.',
+          });
+        }
+      }
+
+      if (perDay > 0) {
+        const dayCount = await redis.incrWithExpire(dayKey, 86400);
+        if (dayCount > perDay) {
+          return res.status(429).json({
+            error: `Дневной лимит поиска исчерпан (${perDay}/день).`,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('RateLimiter Redis error:', err.message);
+    }
+
+    // Сохраняем статистику дневного использования в PostgreSQL для Telegram-пользователей
+    if (trackDailyUsage && pool && actor.telegramId) {
+      pool
+        .query(
+          `INSERT INTO user_daily_usage (telegram_id, usage_date, requests_count)
+           VALUES ($1, CURRENT_DATE, 1)
+           ON CONFLICT (telegram_id, usage_date)
+           DO UPDATE SET requests_count = user_daily_usage.requests_count + 1`,
+          [actor.telegramId]
+        )
+        .catch((err) => console.error('RateLimiter DB error:', err.message));
+    }
+
     return next();
-  }
-
-  const today = new Date().toISOString().slice(0, 10);
-  const minuteKey = `rl:min:${actor.key}`;
-  const dayKey = `rl:day:${today}:${actor.key}`;
-
-  try {
-    const minuteCount = await redis.incrWithExpire(minuteKey, 60);
-    if (minuteCount > config.rateLimit.perMinute) {
-      return res.status(429).json({
-        error: 'Слишком много поисковых запросов. Подождите минуту.',
-      });
-    }
-
-    const dayCount = await redis.incrWithExpire(dayKey, 86400);
-    if (dayCount > config.rateLimit.perDay) {
-      return res.status(429).json({
-        error: `Дневной лимит поиска исчерпан (${config.rateLimit.perDay}/день).`,
-      });
-    }
-  } catch (err) {
-    console.warn('RateLimiter Redis error:', err.message);
-  }
-
-  // Сохраняем статистику дневного использования в PostgreSQL для Telegram-пользователей
-  if (pool && actor.telegramId) {
-    pool
-      .query(
-        `INSERT INTO user_daily_usage (telegram_id, usage_date, requests_count)
-         VALUES ($1, CURRENT_DATE, 1)
-         ON CONFLICT (telegram_id, usage_date)
-         DO UPDATE SET requests_count = user_daily_usage.requests_count + 1`,
-        [actor.telegramId]
-      )
-      .catch((err) => console.error('RateLimiter DB error:', err.message));
-  }
-
-  return next();
+  };
 }
+
+// Лимитер для поисковых запросов (/api/v1/search и /stream)
+export const rateLimiter = createRateLimiter({
+  bucket: 'search',
+  perMinute: config.rateLimit.perMinute,
+  perDay: config.rateLimit.perDay,
+  skipInternalSsr: false,
+  trackDailyUsage: true,
+});
+
+// Отдельный мягкий лимитер для кэшированного календаря (/api/v1/calendar) без дневного капа
+// и с пропуском доверенных внутренних SSR-запросов контейнера frontend
+export const calendarRateLimiter = createRateLimiter({
+  bucket: 'calendar',
+  perMinute: config.rateLimit.calendarPerMinute,
+  perDay: 0,
+  skipInternalSsr: true,
+  trackDailyUsage: false,
+});

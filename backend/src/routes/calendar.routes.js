@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { getCalendarPrices } from '../adapters/travelpayoutsAdapter.js';
-import { rateLimiter } from '../middleware/rateLimiter.js';
+import { calendarRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 const IATA_REGEX = /^[A-Z]{3}$/;
@@ -27,7 +27,7 @@ function appendSubId(rawUrl, subId) {
  * Календарь минимальных цен по дням месяца (Travelpayouts Data API v3, кэш 6 часов).
  * Используется для SSR-страниц направлений и виджета календаря низких цен.
  */
-router.get('/', rateLimiter, async (req, res) => {
+router.get('/', calendarRateLimiter, async (req, res) => {
   const origin = String(req.query.origin || '').trim().toUpperCase();
   const destination = String(req.query.destination || '').trim().toUpperCase();
   const month = String(req.query.month || '').trim();
