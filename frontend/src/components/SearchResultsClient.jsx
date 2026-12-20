@@ -5,6 +5,7 @@ import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import { formatShortDate } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { trackGoal } from '../lib/analytics.js';
 
 const SORT_OPTIONS = [
   { key: 'smart_score', label: 'Оптимальные' },
@@ -366,6 +367,12 @@ export default function SearchResultsClient({
                 rel="nofollow sponsored noopener noreferrer"
                 className="btn btn--primary"
                 onClick={(e) => {
+                  trackGoal('whitelabel_clickout', {
+                    origin,
+                    destination,
+                    isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
+                    placement: 'empty_state',
+                  });
                   if (isTma) {
                     e.preventDefault();
                     openPartnerLink(liveFallback.url);
@@ -403,6 +410,12 @@ export default function SearchResultsClient({
                   className="btn btn--primary"
                   style={{ flexShrink: 0 }}
                   onClick={(e) => {
+                    trackGoal('whitelabel_clickout', {
+                      origin,
+                      destination,
+                      isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
+                      placement: 'results_footer',
+                    });
                     if (isTma) {
                       e.preventDefault();
                       openPartnerLink(liveFallback.url);

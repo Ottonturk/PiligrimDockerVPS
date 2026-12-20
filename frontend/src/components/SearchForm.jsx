@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getDefaultSearchDate } from '../lib/formatters.js';
+import { trackGoal } from '../lib/analytics.js';
 
 function LocationField({ id, label, value, code, onSelect, onTextChange, placeholder }) {
   const [suggestions, setSuggestions] = useState([]);
@@ -181,6 +182,13 @@ export default function SearchForm({
       _r: String(Date.now()),
     });
     if (returnDate) params.set('returnDate', returnDate);
+
+    trackGoal('flight_search', {
+      origin,
+      destination,
+      hasReturn: Boolean(returnDate),
+      adults: Number(adults) || 1,
+    });
 
     router.push(`/search?${params.toString()}`);
   };

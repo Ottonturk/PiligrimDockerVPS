@@ -6,8 +6,19 @@ import {
   EXOTIC_ROUTES,
   POPULAR_ROUTES,
   getAllRouteSlugs,
+  getRelatedRoutes,
   getRouteBySlug,
 } from '../src/lib/routesCatalog.js';
+import {
+  buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
+  buildItemListJsonLd,
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  getRuntimeSeoConfig,
+  parseMetrikaId,
+  sanitizeVerificationCode,
+} from '../src/lib/seo.js';
 import {
   formatIsoDuration,
   formatMonthTitle,
@@ -80,4 +91,68 @@ test('formatters render Russian prices, durations, dates, and stops cleanly', ()
   assert.equal(pluralizeRu(24, 'направление', 'направления', 'направлений'), 'направления');
   assert.equal(pluralizeRu(14, 'направление', 'направления', 'направлений'), 'направлений');
   assert.equal(pluralizeRu(25, 'направление', 'направления', 'направлений'), 'направлений');
+});
+
+test('SEO helpers validate runtime env config, JSON-LD builders, and category internal linking', () => {
+  assert.equal(parseMetrikaId('98765432'), '98765432');
+  assert.equal(parseMetrikaId(' 123456 '), '123456');
+  assert.equal(parseMetrikaId('abc123'), '');
+  assert.equal(parseMetrikaId('123'), '');
+  assert.equal(sanitizeVerificationCode('a1b2c3d4e5f6'), 'a1b2c3d4e5f6');
+  assert.equal(sanitizeVerificationCode('<script>alert(1)</script>'), '');
+
+  const seo = getRuntimeSeoConfig({
+    DOMAIN_NAME: 'https://piligrim.io/',
+    NEXT_PUBLIC_BRAND_NAME: 'Piligrim Flights',
+    NEXT_PUBLIC_CONTACT_EMAIL: 'support@piligrim.io',
+    YANDEX_VERIFICATION: 'yandex_code_123',
+    GOOGLE_SITE_VERIFICATION: 'google_code_456',
+    YANDEX_METRIKA_ID: '101234567',
+    YANDEX_METRIKA_WEBVISOR: 'false',
+  });
+  assert.equal(seo.siteUrl, 'https://piligrim.io');
+  assert.equal(seo.yandexVerification, 'yandex_code_123');
+  assert.equal(seo.googleVerification, 'google_code_456');
+  assert.equal(seo.yandexMetrikaId, '101234567');
+  assert.equal(seo.yandexMetrikaWebvisor, false);
+
+  const org = buildOrganizationJsonLd(seo);
+  assert.equal(org['@type'], 'Organization');
+  assert.equal(org.url, 'https://piligrim.io');
+
+  const webSite = buildWebSiteJsonLd(seo);
+  assert.equal(webSite['@type'], 'WebSite');
+  assert.equal(webSite.inLanguage, 'ru-RU');
+
+  const crumbs = buildBreadcrumbJsonLd(
+    [
+      { name: 'Главная', path: '/' },
+      { name: 'Направления', path: '/flights' },
+      { name: 'Москва — Стамбул', path: '/flights/mow-ist' },
+    ],
+    seo.siteUrl
+  );
+  assert.equal(crumbs['@type'], 'BreadcrumbList');
+  assert.equal(crumbs.itemListElement.length, 3);
+  assert.equal(crumbs.itemListElement[2].item, 'https://piligrim.io/flights/mow-ist');
+
+  const faq = buildFaqJsonLd([{ q: 'Сколько лететь?', a: '4 часа.' }]);
+  assert.equal(faq['@type'], 'FAQPage');
+  assert.equal(faq.mainEntity.length, 1);
+
+  const list = buildItemListJsonLd(CURATED_ROUTES, seo.siteUrl);
+  assert.equal(list['@type'], 'ItemList');
+  assert.equal(list.numberOfItems, 36);
+
+  // Проверяем кольцевую перелинковку внутри категории без дубликатов и самого себя
+  const tokyo = getRouteBySlug('mow-tyo');
+  const relatedAsia = getRelatedRoutes(tokyo, 4);
+  assert.equal(relatedAsia.length, 4);
+  assert.ok(relatedAsia.every((r) => r.slug !== 'mow-tyo' && r.category === 'asia'));
+  assert.equal(new Set(relatedAsia.map((r) => r.slug)).size, 4);
+
+  const madagascar = getRouteBySlug('mow-tnr');
+  const relatedExotic = getRelatedRoutes(madagascar, 4);
+  assert.equal(relatedExotic.length, 4);
+  assert.ok(relatedExotic.every((r) => r.slug !== 'mow-tnr' && r.category === 'exotic'));
 });

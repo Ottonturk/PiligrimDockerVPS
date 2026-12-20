@@ -2,20 +2,42 @@ import Link from 'next/link';
 import SearchForm from '../components/SearchForm.jsx';
 import { ASIA_ROUTES, CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../lib/routesCatalog.js';
 import { SITE_CONFIG, pluralizeRu } from '../lib/formatters.js';
+import { buildOrganizationJsonLd, buildWebSiteJsonLd, getRuntimeSeoConfig } from '../lib/seo.js';
 
 export const metadata = {
   title: `${SITE_CONFIG.brandName} — Поиск дешёвых авиабилетов и календарь цен`,
   description:
     'Сравнивайте цены на авиабилеты по популярным, экзотическим и азиатским направлениям. Фильтры по пересадкам, багажу и оплате картами РФ — без скрытых комиссий.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: `${SITE_CONFIG.brandName} — Поиск дешёвых авиабилетов и календарь цен`,
+    description:
+      'Сравнивайте цены на авиабилеты по популярным, экзотическим и азиатским направлениям без скрытых комиссий.',
+    url: '/',
+    type: 'website',
+  },
 };
 
 export default function HomePage() {
   const featuredRoutes = POPULAR_ROUTES.slice(0, 8);
   const exoticRoutes = EXOTIC_ROUTES.slice(0, 8);
   const asiaRoutes = ASIA_ROUTES.slice(0, 8);
+  const seo = getRuntimeSeoConfig();
+  const orgJsonLd = buildOrganizationJsonLd(seo);
+  const webSiteJsonLd = buildWebSiteJsonLd(seo);
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+      />
       <section className="hero">
         <div className="container">
           <h1 className="hero__title">Честный поиск и сравнение авиабилетов</h1>

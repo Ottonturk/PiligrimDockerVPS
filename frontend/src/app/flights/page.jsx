@@ -1,10 +1,20 @@
 import Link from 'next/link';
-import { ASIA_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../../lib/routesCatalog.js';
+import { ASIA_ROUTES, CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../../lib/routesCatalog.js';
 import { SITE_CONFIG } from '../../lib/formatters.js';
+import { buildBreadcrumbJsonLd, buildItemListJsonLd, getRuntimeSeoConfig } from '../../lib/seo.js';
 
 export const metadata = {
   title: `Популярные, экзотические и азиатские направления авиаперелётов`,
   description: `Каталог популярных, экзотических и азиатских авианаправлений из России: календарь низких цен, список авиакомпаний, аэропорты и среднее время в пути в ${SITE_CONFIG.brandName}.`,
+  alternates: {
+    canonical: '/flights',
+  },
+  openGraph: {
+    title: `Популярные, экзотические и азиатские направления авиаперелётов`,
+    description: `Каталог популярных, экзотических и азиатских авианаправлений с календарём низких цен.`,
+    url: '/flights',
+    type: 'website',
+  },
 };
 
 function RouteCardItem({ route, badgeClass = 'badge--blue' }) {
@@ -34,8 +44,26 @@ function RouteCardItem({ route, badgeClass = 'badge--blue' }) {
 }
 
 export default function FlightsDirectoryPage() {
+  const seo = getRuntimeSeoConfig();
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: 'Главная', path: '/' },
+      { name: 'Направления', path: '/flights' },
+    ],
+    seo.siteUrl
+  );
+  const itemListJsonLd = buildItemListJsonLd(CURATED_ROUTES, seo.siteUrl);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+      />
       <section className="hero" style={{ padding: '28px 0 32px' }}>
         <div className="container">
           <h1 className="hero__title">Направления авиабилетов</h1>

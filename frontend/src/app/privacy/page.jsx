@@ -3,6 +3,9 @@ import { SITE_CONFIG } from '../../lib/formatters.js';
 export const metadata = {
   title: 'Политика конфиденциальности',
   description: `Политика обработки и защиты данных пользователей сервиса ${SITE_CONFIG.brandName}.`,
+  alternates: {
+    canonical: '/privacy',
+  },
 };
 
 export default function PrivacyPage() {

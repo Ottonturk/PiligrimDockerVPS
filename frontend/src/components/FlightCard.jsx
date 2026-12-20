@@ -9,6 +9,7 @@ import {
   getStopsLabel,
 } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { trackGoal } from '../lib/analytics.js';
 
 export default function FlightCard({ flight }) {
   const { isTma, openPartnerLink } = useTelegram();
@@ -60,6 +61,12 @@ export default function FlightCard({ flight }) {
       <div className="flight-offers">
         {offers.map((offer) => {
           const handleClick = (e) => {
+            trackGoal('partner_clickout', {
+              source: offer.source,
+              paymentRegion: offer.paymentRegion,
+              currency: offer.currency,
+              price: Math.round(Number(offer.priceOriginal) || 0),
+            });
             if (isTma) {
               e.preventDefault();
               openPartnerLink(offer.redirectUrl);
