@@ -3,6 +3,9 @@ import { SITE_CONFIG } from '../../lib/formatters.js';
 export const metadata = {
   title: 'Пользовательское соглашение',
   description: `Условия использования метапоисковика авиабилетов ${SITE_CONFIG.brandName}.`,
+  alternates: {
+    canonical: '/terms',
+  },
 };
 
 export default function TermsPage() {

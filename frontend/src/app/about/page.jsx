@@ -4,6 +4,9 @@ import { SITE_CONFIG } from '../../lib/formatters.js';
 export const metadata = {
   title: 'О сервисе',
   description: `Как работает независимый метапоисковик авиабилетов ${SITE_CONFIG.brandName}, откуда берутся цены и почему мы не берём комиссию.`,
+  alternates: {
+    canonical: '/about',
+  },
 };
 
 export default function AboutPage() {

@@ -1233,3 +1233,41 @@ export function getRouteBySlug(slug) {
 export function getAllRouteSlugs() {
   return CURATED_ROUTES.map((route) => route.slug);
 }
+
+/**
+ * Детерминированная внутренняя SEO-перелинковка:
+ * выбирает соседние маршруты из той же категории по кругу,
+ * чтобы равномерно распределять внутренний ссылочный вес по всем 36 страницам.
+ */
+export function getRelatedRoutes(route, limit = 4) {
+  if (!route) return CURATED_ROUTES.slice(0, limit);
+  const category = route.category || 'popular';
+  const sameCategory = CURATED_ROUTES.filter((item) => (item.category || 'popular') === category);
+  const currentIdx = sameCategory.findIndex((item) => item.slug === route.slug);
+
+  const picked = [];
+  const seen = new Set([route.slug]);
+
+  if (sameCategory.length > 1) {
+    const start = currentIdx >= 0 ? currentIdx + 1 : 0;
+    for (let step = 0; step < sameCategory.length && picked.length < limit; step += 1) {
+      const candidate = sameCategory[(start + step) % sameCategory.length];
+      if (!seen.has(candidate.slug)) {
+        seen.add(candidate.slug);
+        picked.push(candidate);
+      }
+    }
+  }
+
+  if (picked.length < limit) {
+    for (const candidate of CURATED_ROUTES) {
+      if (picked.length >= limit) break;
+      if (!seen.has(candidate.slug)) {
+        seen.add(candidate.slug);
+        picked.push(candidate);
+      }
+    }
+  }
+
+  return picked;
+}

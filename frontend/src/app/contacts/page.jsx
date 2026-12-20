@@ -3,6 +3,9 @@ import { SITE_CONFIG } from '../../lib/formatters.js';
 export const metadata = {
   title: 'Контакты',
   description: `Контакты и обратная связь сервиса поиска авиабилетов ${SITE_CONFIG.brandName}.`,
+  alternates: {
+    canonical: '/contacts',
+  },
 };
 
 export default function ContactsPage() {

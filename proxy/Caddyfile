@@ -30,7 +30,13 @@ piligrim.io {
 		reverse_proxy backend:3000
 	}
 
-	# 4. Фронтенд (Next.js SSR Веб-витрина / Telegram Mini App)
+	# 4. Иммутабельные статические ассеты Next.js (JS/CSS чанки)
+	handle /_next/static/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy frontend:3000
+	}
+
+	# 5. Фронтенд (Next.js SSR Веб-витрина / Telegram Mini App)
 	handle {
 		reverse_proxy frontend:3000
 	}

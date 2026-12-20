@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import SearchForm from '../../../components/SearchForm.jsx';
 import PriceCalendarGrid from '../../../components/PriceCalendarGrid.jsx';
-import { CURATED_ROUTES, getRouteBySlug } from '../../../lib/routesCatalog.js';
+import { getRelatedRoutes, getRouteBySlug } from '../../../lib/routesCatalog.js';
 import { fetchRouteCalendarSSR } from '../../../lib/serverApi.js';
+import { buildBreadcrumbJsonLd, buildFaqJsonLd, getRuntimeSeoConfig } from '../../../lib/seo.js';
 import {
   SITE_CONFIG,
   formatMonthTitle,
@@ -28,6 +29,12 @@ export async function generateMetadata({ params }) {
     description,
     alternates: {
       canonical: `/flights/${route.slug}`,
+    },
+    openGraph: {
+      title,
+      description,
+      url: `/flights/${route.slug}`,
+      type: 'article',
     },
   };
 }
@@ -54,23 +61,24 @@ export default async function RouteHubPage({ params }) {
     .sort((a, b) => a.price - b.price)
     .slice(0, 6);
 
-  const otherRoutes = CURATED_ROUTES.filter((r) => r.slug !== route.slug).slice(0, 4);
-
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: route.faq.map((item) => ({
-      '@type': 'Question',
-      name: item.q,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: item.a,
-      },
-    })),
-  };
+  const otherRoutes = getRelatedRoutes(route, 4);
+  const seo = getRuntimeSeoConfig();
+  const faqJsonLd = buildFaqJsonLd(route.faq);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: 'Главная', path: '/' },
+      { name: 'Направления', path: '/flights' },
+      { name: `${route.originName} — ${route.destinationName}`, path: `/flights/${route.slug}` },
+    ],
+    seo.siteUrl
+  );
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
