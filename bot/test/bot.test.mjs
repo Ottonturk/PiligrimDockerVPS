@@ -4,6 +4,7 @@ import {
   formatMinutesRu,
   formatShortRuDate,
   parseAlertCommandText,
+  parseAlertDeepLinkPayload,
   parseDateToken,
   parseFlightSearchText,
 } from '../src/queryParser.js';
@@ -93,4 +94,23 @@ test('keyboards expose Alerts Cabinet button and adapt WebApp vs URL button by p
   assert.ok(cabinetButtons.some((b) => b.callback_data === 'alert:del:7'));
   assert.equal(formatShortRuDate('2026-07-15'), '15 июл');
   assert.equal(formatMinutesRu(205), '3ч 25м');
+});
+
+test('parseAlertDeepLinkPayload parses web-to-bot alert deep links safely', () => {
+  assert.deepEqual(parseAlertDeepLinkPayload('alert_MOW_IST_2027-02-15_15000'), {
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2027-02-15',
+    targetPriceRub: 15000,
+  });
+  assert.deepEqual(parseAlertDeepLinkPayload('alert_mow_tyo_20270320_42500'), {
+    origin: 'MOW',
+    destination: 'TYO',
+    departureDate: '2027-03-20',
+    targetPriceRub: 42500,
+  });
+  assert.equal(parseAlertDeepLinkPayload('alert_MOW_MOW_2027-02-15_15000'), null);
+  assert.equal(parseAlertDeepLinkPayload('alert_MOW_IST_2027-13-40_15000'), null);
+  assert.equal(parseAlertDeepLinkPayload('alert_MOW_IST_2027-02-15_100'), null);
+  assert.equal(parseAlertDeepLinkPayload('random_payload'), null);
 });

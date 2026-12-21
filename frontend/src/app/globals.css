@@ -1127,6 +1127,136 @@ html.is-tma .hero {
   color: var(--text-secondary);
 }
 
+/* Telegram Mini App Navigation & Price Alerts UI */
+.tma-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tma-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  text-decoration: none;
+}
+
+.tma-nav__link:hover {
+  text-decoration: none;
+  color: var(--brand-primary);
+}
+
+.tma-nav__link--active {
+  background: var(--brand-primary);
+  color: #ffffff;
+}
+
+.tma-nav__link--active:hover {
+  color: #ffffff;
+}
+
+.alert-widget {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.alert-widget--saved {
+  border-color: var(--accent-green);
+  background: var(--accent-green-bg);
+}
+
+.alert-widget__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.alert-widget__summary {
+  line-height: 1.4;
+}
+
+.alert-widget__meta {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.alert-widget__form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  align-items: end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-color);
+}
+
+@media (min-width: 576px) {
+  .alert-widget__form {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.alert-widget__input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alert-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .alert-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.alert-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert-card__prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.alert-card__edit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.alert-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* Reference Table */
 .table-wrap {
   width: 100%;

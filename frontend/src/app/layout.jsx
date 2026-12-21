@@ -60,7 +60,7 @@ export default function RootLayout({ children }) {
           counterId={seo.yandexMetrikaId}
           webvisor={seo.yandexMetrikaWebvisor}
         />
-        <TelegramProvider>
+        <TelegramProvider botUsername={seo.botUsername}>
           <div className="app-shell">
             <Header />
             <main className="app-main">{children}</main>

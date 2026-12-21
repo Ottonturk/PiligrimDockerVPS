@@ -45,7 +45,11 @@ export async function resolveLocationIata(rawToken) {
 
 export async function listAlerts(userId) {
   const res = await fetch(`${BACKEND_URL}/api/v1/alerts`, {
-    headers: { 'X-Telegram-User-Id': String(userId) },
+    headers: {
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
     signal: AbortSignal.timeout(5000),
   });
   return parseJsonResponse(res);
@@ -57,6 +61,8 @@ export async function createAlert(userId, payload) {
     headers: {
       'Content-Type': 'application/json',
       'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(5000),
@@ -67,7 +73,11 @@ export async function createAlert(userId, payload) {
 export async function deleteAlert(userId, alertId) {
   const res = await fetch(`${BACKEND_URL}/api/v1/alerts/${encodeURIComponent(alertId)}`, {
     method: 'DELETE',
-    headers: { 'X-Telegram-User-Id': String(userId) },
+    headers: {
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
     signal: AbortSignal.timeout(5000),
   });
   return parseJsonResponse(res);

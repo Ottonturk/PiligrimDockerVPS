@@ -19,6 +19,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (isTma) {
+    const isAlerts = pathname?.startsWith('/alerts');
     return (
       <header className="tma-header">
         <div className="container tma-header__inner">
@@ -26,7 +27,20 @@ export default function Header() {
             <span className="brand__icon" aria-hidden="true">✈</span>
             <span className="brand__name">{SITE_CONFIG.brandName}</span>
           </Link>
-          <span className="tma-badge">Mini App</span>
+          <nav className="tma-nav" aria-label="Навигация Mini App">
+            <Link
+              href="/"
+              className={`tma-nav__link${!isAlerts ? ' tma-nav__link--active' : ''}`}
+            >
+              Поиск
+            </Link>
+            <Link
+              href="/alerts"
+              className={`tma-nav__link${isAlerts ? ' tma-nav__link--active' : ''}`}
+            >
+              🔔 Подписки
+            </Link>
+          </nav>
         </div>
       </header>
     );
