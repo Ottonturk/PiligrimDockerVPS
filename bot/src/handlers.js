@@ -17,6 +17,7 @@ import {
   formatShortRuDate,
   getDefaultDateIso,
   parseAlertCommandText,
+  parseAlertDeepLinkPayload,
   parseFlightSearchText,
 } from './queryParser.js';
 
@@ -269,6 +270,33 @@ async function openAlertsCabinet(ctx, { editMessage = false } = {}) {
 
 export async function handleStart(ctx) {
   ctx.session.awaitingAlertPrice = false;
+  const startPayload = String(ctx.match || '').trim();
+
+  if (startPayload === 'alerts') {
+    return openAlertsCabinet(ctx, { editMessage: false });
+  }
+
+  if (startPayload.startsWith('alert_')) {
+    const parsed = parseAlertDeepLinkPayload(startPayload);
+    if (parsed) {
+      try {
+        const { alert, updated } = await createAlert(ctx.from.id, parsed);
+        await ctx.reply(
+          `✅ Подписка ${updated ? 'обновлена' : 'создана'} по ссылке с сайта!\n` +
+            `✈ <b>${alert.origin} → ${alert.destination}</b> (${formatShortRuDate(alert.departureDate)})\n` +
+            `🎯 Уведомим, когда цена опустится до <b>${formatRub(alert.targetPriceRub)}</b>.`,
+          {
+            parse_mode: 'HTML',
+            reply_markup: buildAlertsCabinetKeyboard([alert]),
+          }
+        );
+        return;
+      } catch (err) {
+        await ctx.reply(`⚠️ Не удалось создать подписку: ${err.message}`);
+      }
+    }
+  }
+
   let statusLine = '';
   try {
     const health = await getHealth(ctx.from.id);

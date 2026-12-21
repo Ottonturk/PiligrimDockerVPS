@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
+import PriceAlertWidget from './PriceAlertWidget.jsx';
 import { formatShortDate } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
 import { trackGoal } from '../lib/analytics.js';
@@ -221,6 +222,17 @@ export default function SearchResultsClient({
     [rawFlights, directOnly, withBaggage, paymentRegion, sortBy]
   );
 
+  const cheapestFoundRub = useMemo(() => {
+    let min = null;
+    for (const item of rawFlights || []) {
+      const val = Number(item.bestPriceRub);
+      if (Number.isFinite(val) && val > 0 && (min === null || val < min)) {
+        min = val;
+      }
+    }
+    return min;
+  }, [rawFlights]);
+
   if (!origin || !destination || !departureDate) {
     return (
       <div className="card">
@@ -301,6 +313,13 @@ export default function SearchResultsClient({
           adults={adults}
           travelClass={travelClass}
           directOnly={directOnly}
+        />
+
+        <PriceAlertWidget
+          origin={origin}
+          destination={destination}
+          departureDate={departureDate}
+          bestPriceRub={cheapestFoundRub}
         />
 
         <div className="results-toolbar">

@@ -8,7 +8,10 @@ const TELEGRAM_SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
 const TelegramContext = createContext({
   isTma: false,
   telegramUserId: null,
+  initData: '',
+  hasVerifiedInitData: false,
   colorScheme: 'light',
+  botUsername: 'PilgrimTravel_bot',
   openPartnerLink: (url) => {
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
   },
@@ -77,16 +80,19 @@ function loadTelegramSdkOnce() {
  * Best-practice провайдер Telegram Mini App (TMA):
  * - не замедляет обычный веб-трафик и поисковых роботов (SDK грузится только в контексте Telegram);
  * - определяет запуск внутри Telegram (window.Telegram.WebApp.initData) или preview (?tma=1);
+ * - передаёт подписанную строку initData для авторизованных запросов (/api/v1/alerts);
  * - вызывает ready() + expand(), применяет цветовую схему и класс html.is-tma;
  * - управляет нативной кнопкой BackButton на внутренних страницах;
  * - открывает внешние партнёрские ссылки (/go/:token) через tg.openLink(), не закрывая Mini App.
  */
-export function TelegramProvider({ children }) {
+export function TelegramProvider({ children, botUsername = 'PilgrimTravel_bot' }) {
   const pathname = usePathname();
   const router = useRouter();
   const [state, setState] = useState({
     isTma: false,
     telegramUserId: null,
+    initData: '',
+    hasVerifiedInitData: false,
     colorScheme: 'light',
   });
 
@@ -103,7 +109,8 @@ export function TelegramProvider({ children }) {
 
     const applyTelegramState = (tg) => {
       if (cancelled) return;
-      const hasRealTma = Boolean(tg && (tg.initData || tg.initDataUnsafe?.user));
+      const rawInitData = String(tg?.initData || '').trim();
+      const hasRealTma = Boolean(tg && (rawInitData || tg.initDataUnsafe?.user));
       const isTma = hasRealTma || forcedTma;
 
       if (!isTma) {
@@ -125,6 +132,8 @@ export function TelegramProvider({ children }) {
       setState({
         isTma: true,
         telegramUserId: tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : null,
+        initData: rawInitData,
+        hasVerifiedInitData: Boolean(rawInitData),
         colorScheme: scheme,
       });
     };
@@ -174,6 +183,7 @@ export function TelegramProvider({ children }) {
   const value = useMemo(
     () => ({
       ...state,
+      botUsername: String(botUsername || 'PilgrimTravel_bot').replace(/^@/, ''),
       openPartnerLink: (url) => {
         if (typeof window === 'undefined' || !url) return;
         const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
@@ -187,7 +197,7 @@ export function TelegramProvider({ children }) {
         window.open(absoluteUrl, '_blank', 'noopener,noreferrer');
       },
     }),
-    [state]
+    [state, botUsername]
   );
 
   return <TelegramContext.Provider value={value}>{children}</TelegramContext.Provider>;

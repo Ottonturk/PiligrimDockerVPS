@@ -1,7 +1,23 @@
+import hashlib
+import hmac
+import json
 import os
 import subprocess
 import time
+from urllib.parse import urlencode
 import requests
+
+
+def build_signed_init_data(user_obj, bot_token):
+    params = {
+        "auth_date": str(int(time.time())),
+        "query_id": "AAHdF6IQAAAAAN0XohDhrOrc",
+        "user": json.dumps(user_obj, separators=(",", ":")),
+    }
+    data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
+    params["hash"] = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    return urlencode(params)
 
 
 def wait_for_server(url, proc, timeout=10.0):
@@ -23,10 +39,12 @@ def wait_for_server(url, proc, timeout=10.0):
 
 def test_backend_flight_search_calendar_locations_and_redirect():
     env = os.environ.copy()
+    test_bot_token = "123456:pytest_bot_token_secret"
     env["NODE_ENV"] = "test"
     env["PORT"] = "3099"
     env["DATABASE_URL"] = ""
     env["REDIS_URL"] = ""
+    env["TELEGRAM_BOT_TOKEN"] = test_bot_token
     env["ENABLE_AMADEUS"] = "false"
     env["AMADEUS_ENV"] = "mock"
     env["TRAVELPAYOUTS_ENV"] = "mock"
@@ -167,10 +185,24 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         assert missing.status_code == 404
         assert "FindBetterPrice" not in missing.text
 
-        # 10. Проверка API подписок на снижение цены (/api/v1/alerts)
-        create_alert = requests.post(
+        # 10. Проверка API подписок на снижение цены (/api/v1/alerts) с защитой initData HMAC-SHA256
+        spoofed_alert = requests.post(
             f"{base_url}/api/v1/alerts",
             headers={"X-Telegram-User-Id": "777001"},
+            json={
+                "origin": "MOW",
+                "destination": "IST",
+                "departureDate": "2027-07-15",
+                "targetPriceRub": 20000,
+            },
+            timeout=5,
+        )
+        assert spoofed_alert.status_code == 401
+
+        signed_init_data = build_signed_init_data({"id": 777001, "username": "pytest_user"}, test_bot_token)
+        create_alert = requests.post(
+            f"{base_url}/api/v1/alerts",
+            headers={"X-Telegram-Init-Data": signed_init_data},
             json={
                 "origin": "MOW",
                 "destination": "IST",
@@ -184,7 +216,7 @@ def test_backend_flight_search_calendar_locations_and_redirect():
 
         listed = requests.get(
             f"{base_url}/api/v1/alerts",
-            headers={"X-Telegram-User-Id": "777001"},
+            headers={"X-Telegram-Init-Data": signed_init_data},
             timeout=5,
         )
         assert listed.status_code == 200
@@ -195,7 +227,7 @@ def test_backend_flight_search_calendar_locations_and_redirect():
 
         check_ok = requests.post(
             f"{base_url}/api/v1/alerts/check",
-            headers={"X-Internal-Service": "bot"},
+            headers={"X-Internal-Service": "bot", "X-Internal-Token": test_bot_token},
             json={"limit": 10},
             timeout=5,
         )
@@ -204,7 +236,7 @@ def test_backend_flight_search_calendar_locations_and_redirect():
 
         deleted = requests.delete(
             f"{base_url}/api/v1/alerts/{alert_id}",
-            headers={"X-Telegram-User-Id": "777001"},
+            headers={"X-Telegram-Init-Data": signed_init_data},
             timeout=5,
         )
         assert deleted.status_code == 200

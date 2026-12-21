@@ -31,6 +31,10 @@ export function getRuntimeSeoConfig(env = process.env) {
   );
   const yandexMetrikaWebvisor =
     String(env.YANDEX_METRIKA_WEBVISOR || '').trim().toLowerCase() === 'true';
+  const botUsername =
+    String(env.BOT_USERNAME || env.NEXT_PUBLIC_BOT_USERNAME || 'PilgrimTravel_bot')
+      .trim()
+      .replace(/^@/, '') || 'PilgrimTravel_bot';
 
   return {
     siteUrl,
@@ -40,6 +44,7 @@ export function getRuntimeSeoConfig(env = process.env) {
     googleVerification,
     yandexMetrikaId,
     yandexMetrikaWebvisor,
+    botUsername,
   };
 }
 

@@ -9,7 +9,7 @@ export default function robots() {
       {
         userAgent: '*',
         allow: ['/', '/flights', '/flights/', '/about', '/privacy', '/terms', '/contacts'],
-        disallow: ['/go/', '/search', '/api/'],
+        disallow: ['/go/', '/search', '/api/', '/alerts'],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

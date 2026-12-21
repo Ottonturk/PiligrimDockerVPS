@@ -20,6 +20,12 @@ import {
   sanitizeVerificationCode,
 } from '../src/lib/seo.js';
 import {
+  buildAlertBotDeepLink,
+  buildAlertsCabinetBotLink,
+  normalizeBotUsername,
+  suggestTargetPriceRub,
+} from '../src/lib/alertsHelper.js';
+import {
   formatIsoDuration,
   formatMonthTitle,
   formatPrice,
@@ -155,4 +161,28 @@ test('SEO helpers validate runtime env config, JSON-LD builders, and category in
   const relatedExotic = getRelatedRoutes(madagascar, 4);
   assert.equal(relatedExotic.length, 4);
   assert.ok(relatedExotic.every((r) => r.slug !== 'mow-tnr' && r.category === 'exotic'));
+});
+
+test('alertsHelper builds valid Telegram bot deep-links and price suggestions', () => {
+  assert.equal(normalizeBotUsername('@PilgrimTravel_bot'), 'PilgrimTravel_bot');
+  assert.equal(normalizeBotUsername('bad handle!'), 'PilgrimTravel_bot');
+
+  assert.equal(suggestTargetPriceRub(20000), 18000);
+  assert.equal(suggestTargetPriceRub(15450), 13900);
+  assert.equal(suggestTargetPriceRub(null), 15000);
+
+  assert.equal(
+    buildAlertBotDeepLink({
+      botUsername: '@PilgrimTravel_bot',
+      origin: 'mow',
+      destination: 'tyo',
+      departureDate: '2027-02-15',
+      targetPriceRub: 45000,
+    }),
+    'https://t.me/PilgrimTravel_bot?start=alert_MOW_TYO_2027-02-15_45000'
+  );
+  assert.equal(
+    buildAlertsCabinetBotLink('PilgrimTravel_bot'),
+    'https://t.me/PilgrimTravel_bot?start=alerts'
+  );
 });

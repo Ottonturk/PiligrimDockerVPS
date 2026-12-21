@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.js';
+import { signTelegramInitData, verifyTelegramInitData } from '../src/utils/telegramAuth.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
   buildAviasalesAffiliateUrl,
@@ -410,9 +411,42 @@ async function waitForHealth(baseUrl, proc, timeoutMs = 10000) {
   throw new Error('Server did not become healthy in time');
 }
 
+test('verifyTelegramInitData validates HMAC-SHA256 signature, expiry, and rejects tampered payloads', () => {
+  const token = '123456:test_bot_token_hmac';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const validInitData = signTelegramInitData(
+    { id: 777001, username: 'piligrim_tester', first_name: 'Tim' },
+    token,
+    nowSec - 60
+  );
+
+  const ok = verifyTelegramInitData(validInitData, token, { nowSec });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.telegramId, 777001);
+  assert.equal(ok.user.username, 'piligrim_tester');
+
+  // Подделка user.id после подписания должна проваливать проверку
+  const tampered = validInitData.replace('777001', '777002');
+  const badSig = verifyTelegramInitData(tampered, token, { nowSec });
+  assert.equal(badSig.ok, false);
+  assert.equal(badSig.reason, 'invalid_signature');
+
+  // Чужой токен бота
+  const wrongToken = verifyTelegramInitData(validInitData, '999999:wrong_token', { nowSec });
+  assert.equal(wrongToken.ok, false);
+  assert.equal(wrongToken.reason, 'invalid_signature');
+
+  // Просроченный auth_date (> 24 часов)
+  const expiredInitData = signTelegramInitData({ id: 777001 }, token, nowSec - 90000);
+  const expired = verifyTelegramInitData(expiredInitData, token, { nowSec });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.reason, 'init_data_expired');
+});
+
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
   const port = 3198;
   const baseUrl = `http://127.0.0.1:${port}`;
+  const testBotToken = '123456:test_bot_token_secret';
   const proc = spawn(process.execPath, ['src/index.js'], {
     cwd: process.cwd(),
     env: {
@@ -421,6 +455,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
       PORT: String(port),
       DATABASE_URL: '',
       REDIS_URL: '',
+      TELEGRAM_BOT_TOKEN: testBotToken,
       ENABLE_AMADEUS: 'false',
       AMADEUS_ENV: 'mock',
       TRAVELPAYOUTS_ENV: 'mock',
@@ -515,13 +550,38 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.ok(location.includes('marker=999888'));
     assert.ok(location.includes('sub_id=web_MOW_IST'));
 
-    // 7. Price alerts CRUD + background check trigger (/api/v1/alerts)
+    // 7. Price alerts CRUD with HMAC-SHA256 initData + internal bot auth (/api/v1/alerts)
     const futureDate = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
-    const createAlertRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+
+    // Анонимный запрос с поддельным X-Telegram-User-Id без подписи initData / внутреннего токена отклоняется (401)
+    const spoofedAlertRes = await fetch(`${baseUrl}/api/v1/alerts`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Telegram-User-Id': '777001',
+      },
+      body: JSON.stringify({
+        origin: 'MOW',
+        destination: 'IST',
+        departureDate: futureDate,
+        targetPriceRub: 20000,
+      }),
+    });
+    assert.equal(spoofedAlertRes.status, 401);
+
+    // Невалидная подпись X-Telegram-Init-Data также отклоняется (401)
+    const badInitDataRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      headers: { 'X-Telegram-Init-Data': 'auth_date=1700000000&user=%7B%22id%22%3A777001%7D&hash=0000000000000000000000000000000000000000000000000000000000000000' },
+    });
+    assert.equal(badInitDataRes.status, 401);
+
+    // Валидная подпись Telegram Mini App initData работает для создания, чтения и удаления
+    const validInitData = signTelegramInitData({ id: 777001, username: 'tma_user' }, testBotToken);
+    const createAlertRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': validInitData,
       },
       body: JSON.stringify({
         origin: 'MOW',
@@ -535,10 +595,21 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.equal(createdAlert.origin, 'MOW');
 
     const listAlertsRes = await fetch(`${baseUrl}/api/v1/alerts`, {
-      headers: { 'X-Telegram-User-Id': '777001' },
+      headers: { 'X-Telegram-Init-Data': validInitData },
     });
     assert.equal(listAlertsRes.status, 200);
     assert.equal((await listAlertsRes.json()).total, 1);
+
+    // Внутренний вызов от бота с X-Internal-Token также видит ту же подписку
+    const botListRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      headers: {
+        'X-Telegram-User-Id': '777001',
+        'X-Internal-Service': 'bot',
+        'X-Internal-Token': testBotToken,
+      },
+    });
+    assert.equal(botListRes.status, 200);
+    assert.equal((await botListRes.json()).total, 1);
 
     // Public call to /check without internal header is rejected
     const forbiddenCheck = await fetch(`${baseUrl}/api/v1/alerts/check`, { method: 'POST' });
@@ -547,7 +618,11 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     // Authorized internal check triggers notification with /go/:token
     const checkRes = await fetch(`${baseUrl}/api/v1/alerts/check`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Internal-Service': 'bot' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Service': 'bot',
+        'X-Internal-Token': testBotToken,
+      },
       body: JSON.stringify({ limit: 10 }),
     });
     assert.equal(checkRes.status, 200);
@@ -557,7 +632,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
 
     const delAlertRes = await fetch(`${baseUrl}/api/v1/alerts/${createdAlert.id}`, {
       method: 'DELETE',
-      headers: { 'X-Telegram-User-Id': '777001' },
+      headers: { 'X-Telegram-Init-Data': validInitData },
     });
     assert.equal(delAlertRes.status, 200);
   } finally {

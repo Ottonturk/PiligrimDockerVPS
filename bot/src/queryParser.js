@@ -160,6 +160,33 @@ export function parseAlertCommandText(text = '', referenceDate = new Date()) {
   };
 }
 
+/**
+ * Разбирает deep-link payload команды /start с сайта:
+ * alert_MOW_IST_2027-02-15_15000 (или alert_MOW_IST_20270215_15000)
+ */
+export function parseAlertDeepLinkPayload(rawPayload = '') {
+  const clean = String(rawPayload || '').trim();
+  const match = clean.match(/^alert_([A-Za-z]{3})_([A-Za-z]{3})_(\d{4}-\d{2}-\d{2}|\d{8})_(\d{3,7})$/);
+  if (!match) return null;
+
+  const origin = match[1].toUpperCase();
+  const destination = match[2].toUpperCase();
+  if (origin === destination) return null;
+
+  const rawDate = match[3].includes('-')
+    ? match[3]
+    : `${match[3].slice(0, 4)}-${match[3].slice(4, 6)}-${match[3].slice(6, 8)}`;
+  const departureDate = parseDateToken(rawDate);
+  if (!departureDate) return null;
+
+  const targetPriceRub = Number(match[4]);
+  if (!Number.isFinite(targetPriceRub) || targetPriceRub < 500 || targetPriceRub > 2_000_000) {
+    return null;
+  }
+
+  return { origin, destination, departureDate, targetPriceRub };
+}
+
 export function formatShortRuDate(isoDate = '') {
   const match = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return isoDate;
