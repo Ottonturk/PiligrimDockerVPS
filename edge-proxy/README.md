@@ -1,10 +1,10 @@
-# Piligrim CIS Edge Proxy (Москва `191.44.63.28` → Origin США `38.180.136.10`)
+# Piligrim CIS Edge Proxy (Беларусь `186.246.54.57` → Origin США `38.180.136.10`)
 
-Лёгкий кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Москве, кэширует статику `/_next/static/*` и публичные SEO-страницы (`/`, `/flights`, `/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/terms`, `robots.txt`, `sitemap.xml`) прямо на диске, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`) пробрасывает по прогретому `keepalive`-соединению к origin `38.180.136.10` с передачей реального IP пользователя (`X-Forwarded-For`).
+Лёгкий кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Минске (`by-1`), кэширует статику `/_next/static/*` и публичные SEO-страницы (`/`, `/flights`, `/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/terms`, `robots.txt`, `sitemap.xml`) прямо на диске, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`) пробрасывает по прогретому `keepalive`-соединению к origin `38.180.136.10` с передачей реального IP пользователя (`X-Forwarded-For`).
 
 ---
 
-## 1. Установка Docker на новом VPS (`191.44.63.28`, Ubuntu 22.04/24.04)
+## 1. Установка Docker на новом VPS (`186.246.54.57`, Ubuntu 22.04/24.04)
 
 ```bash
 curl -fsSL https://get.docker.com | sh
@@ -17,11 +17,11 @@ docker --version && docker compose version
 
 ## 2. Запуск в режиме тестирования (`edge.piligrim.io`)
 
-1. В панели DNS **reg.ru** добавьте временную `A`-запись:
-   - `edge` → `191.44.63.28`
+1. В панели DNS **reg.ru** добавьте/обновите временную `A`-запись:
+   - `edge` → `186.246.54.57`
    *(Основной домен `piligrim.io` пока НЕ трогаем!)*
 
-2. На Московском VPS (`191.44.63.28`) склонируйте репозиторий и поднимите `edge-proxy`:
+2. На VPS в Беларуси (`186.246.54.57`) склонируйте репозиторий и поднимите `edge-proxy`:
    ```bash
    mkdir -p /opt/piligrim-edge && cd /opt/piligrim-edge
    git clone https://github.com/Ottonturk/PiligrimDockerVPS.git repo
@@ -51,15 +51,15 @@ docker --version && docker compose version
 
 ## 3. Переключение боевого домена `piligrim.io` (после успешного теста)
 
-1. На Московском VPS (`191.44.63.28`) переключите Caddy на боевой конфиг `Caddyfile.prod`:
+1. На VPS в Беларуси (`186.246.54.57`) переключите Caddy на боевой конфиг `Caddyfile.prod`:
    ```bash
    cd /opt/piligrim-edge/repo/edge-proxy
    echo "EDGE_CADDYFILE=./Caddyfile.prod" > .env
    docker compose up -d --force-recreate edge-caddy
    ```
 2. В панели DNS **reg.ru** поменяйте `A`-записи:
-   - `@` (`piligrim.io`) → `191.44.63.28`
-   - `www` (`www.piligrim.io`) → `191.44.63.28`
+   - `@` (`piligrim.io`) → `186.246.54.57`
+   - `www` (`www.piligrim.io`) → `186.246.54.57`
    *(Через 1–5 минут Caddy автоматически получит SSL-сертификат Let's Encrypt для `piligrim.io`.)*
 
 ### Быстрый откат (1 минута)
