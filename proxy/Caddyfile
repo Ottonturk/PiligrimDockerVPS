@@ -1,3 +1,11 @@
+{
+	servers {
+		# Доверяем X-Forwarded-For от нашего СНГ Edge-прокси (МСК VPS 191.44.63.28) и внутренних сетей Docker,
+		# чтобы rate-limiter и трекер видели реальный IP каждого пользователя.
+		trusted_proxies static private_ranges 191.44.63.28/32
+	}
+}
+
 www.piligrim.io {
 	redir https://piligrim.io{uri} permanent
 }

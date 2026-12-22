@@ -1,0 +1,44 @@
+# Боевой конфиг Edge-прокси (подключается после успешных тестов и переключения DNS piligrim.io -> 191.44.63.28).
+# Использование: EDGE_CADDYFILE=./Caddyfile.prod docker compose up -d --force-recreate edge-caddy
+
+www.piligrim.io {
+	redir https://piligrim.io{uri} permanent
+}
+
+piligrim.io {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# SSE стриминг живого поиска — без буферизации
+	handle /api/v1/search/stream* {
+		reverse_proxy edge-nginx:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy edge-nginx:8080
+	}
+}
+
+# Опциональный диагностический поддомен — всегда закрыт от индексации
+{$EDGE_TEST_DOMAIN:edge.piligrim.io} {
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	handle /api/v1/search/stream* {
+		reverse_proxy edge-nginx:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy edge-nginx:8080
+	}
+}

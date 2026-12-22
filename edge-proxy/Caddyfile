@@ -1,0 +1,21 @@
+# Конфиг этапа ТЕСТИРОВАНИЯ на временном поддомене (по умолчанию edge.piligrim.io).
+# Основной домен piligrim.io пока продолжает работать напрямую на 38.180.136.10.
+# Тестовый поддомен строго закрыт от индексации поисковиками (X-Robots-Tag: noindex, nofollow).
+
+{$EDGE_TEST_DOMAIN:edge.piligrim.io} {
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# SSE стриминг живого поиска — без буферизации
+	handle /api/v1/search/stream* {
+		reverse_proxy edge-nginx:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy edge-nginx:8080
+	}
+}
