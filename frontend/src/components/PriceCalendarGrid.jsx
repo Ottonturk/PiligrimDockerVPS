@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatMonthTitle, formatPrice, formatShortDate, getStopsLabel } from '../lib/formatters.js';
+import { buildPriceChartBars } from '../lib/uxHelpers.js';
 import { useTelegram } from './TelegramProvider.jsx';
 
 function buildUpcomingMonths(startMonth, count = 6) {
@@ -33,6 +34,7 @@ export default function PriceCalendarGrid({ initialCalendar, origin, destination
   const [selectedMonth, setSelectedMonth] = useState(initialCalendar?.month || initialMonth);
   const [directOnly, setDirectOnly] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [hoveredBar, setHoveredBar] = useState(null);
 
   const monthOptions = useMemo(
     () => buildUpcomingMonths(initialCalendar?.month || initialMonth, 6),
@@ -58,6 +60,12 @@ export default function PriceCalendarGrid({ initialCalendar, origin, destination
 
   const days = Array.isArray(calendar?.days) ? calendar.days : [];
   const minPrice = calendar?.stats?.minPrice;
+  const chartBars = useMemo(() => buildPriceChartBars(days), [days]);
+  const cheapestBar = useMemo(
+    () => chartBars.reduce((best, cur) => (!best || cur.price < best.price ? cur : best), null),
+    [chartBars]
+  );
+  const activeHintBar = hoveredBar || cheapestBar;
 
   return (
     <div className="card">
@@ -135,6 +143,65 @@ export default function PriceCalendarGrid({ initialCalendar, origin, destination
               </div>
             </div>
           </div>
+
+          {chartBars.length >= 2 && (
+            <div
+              className="price-chart"
+              style={{ opacity: loading ? 0.55 : 1 }}
+              onMouseLeave={() => setHoveredBar(null)}
+            >
+              <div className="price-chart__header">
+                <div className="price-chart__caption">
+                  <strong>Динамика цен по дням</strong>
+                  {activeHintBar && (
+                    <span className="price-chart__hint">
+                      {' '}
+                      · {formatShortDate(activeHintBar.date)}:{' '}
+                      <strong>{formatPrice(activeHintBar.price, activeHintBar.currency)}</strong>
+                      {activeHintBar.airline ? ` (${activeHintBar.airline})` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="price-chart__legend">
+                  <span className="price-chart__legend-item">
+                    <span className="price-chart__dot price-chart__dot--best" /> Выгодные дни
+                  </span>
+                  <span className="price-chart__legend-item">
+                    <span className="price-chart__dot" /> Обычная цена
+                  </span>
+                </div>
+              </div>
+
+              <div className="price-chart__scroll">
+                <div className="price-chart__bars" role="list" aria-label="График цен по дням месяца">
+                  {chartBars.map((bar) => {
+                    const searchHref = `/search?origin=${origin}&destination=${destination}&departureDate=${bar.date}&adults=1`;
+                    const titleText = `${formatShortDate(bar.date)} — ${formatPrice(bar.price, bar.currency)}${bar.airline ? ` (${bar.airline})` : ''}, ${getStopsLabel(bar.transfers)}`;
+                    return (
+                      <Link
+                        key={bar.date}
+                        href={searchHref}
+                        role="listitem"
+                        className="price-chart__col"
+                        title={titleText}
+                        aria-label={titleText}
+                        onMouseEnter={() => setHoveredBar(bar)}
+                        onFocus={() => setHoveredBar(bar)}
+                      >
+                        <span className="price-chart__track">
+                          <span
+                            className={`price-chart__bar${bar.isBest ? ' price-chart__bar--best' : ''}`}
+                            style={{ height: `${bar.heightPct}%` }}
+                          />
+                        </span>
+                        <span className="price-chart__day">{bar.dayNum}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="calendar-grid" style={{ opacity: loading ? 0.55 : 1 }}>
             {days.map((day) => {

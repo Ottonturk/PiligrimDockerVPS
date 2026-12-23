@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SearchForm from '../components/SearchForm.jsx';
+import RecentSearchesBar from '../components/RecentSearchesBar.jsx';
 import { ASIA_ROUTES, CURATED_ROUTES, EXOTIC_ROUTES, POPULAR_ROUTES } from '../lib/routesCatalog.js';
 import { SITE_CONFIG, pluralizeRu } from '../lib/formatters.js';
 import { buildOrganizationJsonLd, buildWebSiteJsonLd, getRuntimeSeoConfig } from '../lib/seo.js';
@@ -46,6 +47,7 @@ export default function HomePage() {
             пересадкам, багажу и доступным способам оплаты. Без наценок и скрытых комиссий.
           </p>
           <SearchForm />
+          <RecentSearchesBar />
         </div>
       </section>
 

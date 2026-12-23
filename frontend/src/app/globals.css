@@ -1257,6 +1257,343 @@ html.is-tma .hero {
   flex-shrink: 0;
 }
 
+/* ==========================================================================
+   Recent Searches Bar (Hero-integrated, responsive mobile scroll -> desktop wrap)
+   ========================================================================== */
+
+.recent-searches {
+  margin-top: 14px;
+}
+
+.recent-searches__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.recent-searches__title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.recent-searches__clear {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+
+.recent-searches__clear:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.recent-searches__list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 768px) {
+  .recent-searches__list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+}
+
+.recent-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(6px);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.recent-chip:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.recent-chip__link {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px 7px 12px;
+  color: #ffffff;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.recent-chip__link:hover {
+  text-decoration: none;
+}
+
+.recent-chip__route {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.recent-chip__meta {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.84);
+  white-space: nowrap;
+}
+
+.recent-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.recent-chip__remove:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Extended Search Filters (Departure Time Slots & Airlines)
+   ========================================================================== */
+
+.time-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 576px) and (max-width: 991px) {
+  .time-slot-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.time-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.time-slot-btn:hover {
+  border-color: var(--brand-primary);
+}
+
+.time-slot-btn--active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #ffffff;
+}
+
+.time-slot-btn__label {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.time-slot-btn__range {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.airline-filter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.airline-row {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.airline-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.airline-row__price {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Interactive Price Dynamics Bar Chart (/flights/[slug])
+   ========================================================================== */
+
+.price-chart {
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.price-chart__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.price-chart__caption {
+  color: var(--text-primary);
+}
+
+.price-chart__hint {
+  color: var(--text-secondary);
+}
+
+.price-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.price-chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-chart__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--brand-primary);
+  display: inline-block;
+}
+
+.price-chart__dot--best {
+  background: var(--accent-green);
+}
+
+.price-chart__scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.price-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 132px;
+  min-width: max-content;
+}
+
+@media (min-width: 992px) {
+  .price-chart__bars {
+    min-width: 100%;
+  }
+}
+
+.price-chart__col {
+  flex: 1 0 22px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--text-secondary);
+}
+
+.price-chart__col:hover {
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.price-chart__track {
+  width: 100%;
+  max-width: 28px;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-end;
+}
+
+.price-chart__bar {
+  width: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: rgba(29, 111, 226, 0.72);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.price-chart__col:hover .price-chart__bar,
+.price-chart__col:focus-visible .price-chart__bar {
+  background: var(--brand-primary);
+  transform: scaleY(1.03);
+  transform-origin: bottom;
+}
+
+.price-chart__bar--best {
+  background: rgba(15, 138, 84, 0.82);
+}
+
+.price-chart__col:hover .price-chart__bar--best,
+.price-chart__col:focus-visible .price-chart__bar--best {
+  background: var(--accent-green);
+}
+
+.price-chart__day {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 /* Reference Table */
 .table-wrap {
   width: 100%;
