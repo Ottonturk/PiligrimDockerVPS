@@ -2,6 +2,13 @@
 # Основной домен piligrim.io пока продолжает работать напрямую на 38.180.136.10.
 # Тестовый поддомен строго закрыт от индексации поисковиками (X-Robots-Tag: noindex, nofollow).
 
+{
+	servers {
+		# Используем стабильный TCP HTTP/1.1 + HTTP/2 (без HTTP/3 QUIC, который часто режется ТСПУ на мобильных сетях РФ)
+		protocols h1 h2
+	}
+}
+
 {$EDGE_TEST_DOMAIN:edge.piligrim.io} {
 	header {
 		X-Robots-Tag "noindex, nofollow"

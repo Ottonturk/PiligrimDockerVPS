@@ -1,10 +1,10 @@
-# Piligrim CIS Edge Proxy (Беларусь `186.246.54.57` → Origin США `38.180.136.10`)
+# Piligrim CIS Edge Proxy (Москва Reg.cloud `194.58.90.227` → Origin США `38.180.136.10`)
 
-Кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Минске (`by-1`), кэширует статику `/_next/static/*` и публичные SEO-страницы (`/`, `/flights`, `/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/terms`, `robots.txt`, `sitemap.xml`) на диске, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`) пробрасывает по прогретому `keepalive`-соединению к origin `38.180.136.10` с передачей реального IP пользователя (`X-Forwarded-For`).
+Кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Москве (`msk-reg-1`, чистый российский RIPE IPv4 REG.RU), кэширует статику `/_next/static/*` и публичные SEO-страницы (`/`, `/flights`, `/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/terms`, `robots.txt`, `sitemap.xml`) на диске, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`) пробрасывает по прогретому `keepalive`-соединению к origin `38.180.136.10` с передачей реального IP пользователя (`X-Forwarded-For`).
 
 ---
 
-## 1. Установка Docker и первичный запуск (`186.246.54.57`, Ubuntu 22.04/24.04)
+## 1. Установка Docker и первичный запуск (`194.58.90.227`, Ubuntu 22.04/24.04)
 
 ```bash
 curl -fsSL https://get.docker.com | sh
@@ -55,7 +55,7 @@ curl -sS -i -N "https://edge.piligrim.io/api/v1/search/stream?origin=MOW&destina
 
 ## 3. Переключение боевого домена `piligrim.io`
 
-1. На VPS в Беларуси (`186.246.54.57`) переключите `edge-caddy` на боевой конфиг `Caddyfile.prod`:
+1. На VPS в Москве (`194.58.90.227`) переключите `edge-caddy` на боевой конфиг `Caddyfile.prod`:
    ```bash
    cd /opt/piligrim-edge/repo/edge-proxy
    echo "EDGE_CADDYFILE=./Caddyfile.prod" > .env
@@ -63,8 +63,8 @@ curl -sS -i -N "https://edge.piligrim.io/api/v1/search/stream?origin=MOW&destina
    sleep 8 && docker compose logs --tail=25 edge-caddy
    ```
 2. В панели DNS **reg.ru** обновите 2 `A`-записи:
-   - `@` (`piligrim.io`) → `186.246.54.57`
-   - `www` (`www.piligrim.io`) → `186.246.54.57`
+   - `@` (`piligrim.io`) → `194.58.90.227`
+   - `www` (`www.piligrim.io`) → `194.58.90.227`
    *(Запись `tickets.piligrim.io` для White Label не меняется.)*
 
 ---
@@ -78,7 +78,7 @@ dig +short A piligrim.io www.piligrim.io edge.piligrim.io tickets.piligrim.io
 # 2. Редирект www -> piligrim.io (301 Permanent)
 curl -sSI https://www.piligrim.io/ | grep -iE "^http/|^location:"
 
-# 3. Главная страница: HTTP/2 200, X-Edge-Node: by-1, X-Edge-Cache: HIT, БЕЗ X-Robots-Tag: noindex!
+# 3. Главная страница: HTTP/2 200, X-Edge-Node: msk-reg-1, X-Edge-Cache: HIT, БЕЗ X-Robots-Tag: noindex!
 curl -sS -o /dev/null -D - --compressed -w "code=%{http_code} size=%{size_download} ttfb=%{time_starttransfer}s total=%{time_total}s\n" https://piligrim.io/ | grep -iE "^http/|^x-edge-|^x-robots-|^code="
 
 # 4. Проверка наличия бренда и счётчика Яндекс Метрики в HTML
