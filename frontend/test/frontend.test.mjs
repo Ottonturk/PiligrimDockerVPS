@@ -26,6 +26,12 @@ import {
   suggestTargetPriceRub,
 } from '../src/lib/alertsHelper.js';
 import {
+  buildPriceChartBars,
+  extractAirlinesSummary,
+  getDepartureTimeSlot,
+  upsertRecentSearch,
+} from '../src/lib/uxHelpers.js';
+import {
   formatIsoDuration,
   formatMonthTitle,
   formatPrice,
@@ -185,4 +191,82 @@ test('alertsHelper builds valid Telegram bot deep-links and price suggestions', 
     buildAlertsCabinetBotLink('PilgrimTravel_bot'),
     'https://t.me/PilgrimTravel_bot?start=alerts'
   );
+});
+
+test('uxHelpers handle recent searches, departure time slots, airline summaries, and price chart bars', () => {
+  // Recent searches deduplication & max limit
+  let history = [];
+  history = upsertRecentSearch(history, {
+    origin: 'mow',
+    originLabel: 'Москва',
+    destination: 'ist',
+    destinationLabel: 'Стамбул',
+    departureDate: '2027-07-15',
+    adults: 2,
+  });
+  history = upsertRecentSearch(history, {
+    origin: 'MOW',
+    originLabel: 'Москва',
+    destination: 'TYO',
+    destinationLabel: 'Токио',
+    departureDate: '2027-08-10',
+    returnDate: '2027-08-20',
+    adults: 1,
+  });
+  // Повторный поиск MOW->IST поднимается наверх без дубликата
+  history = upsertRecentSearch(history, {
+    origin: 'MOW',
+    originLabel: 'Москва',
+    destination: 'IST',
+    destinationLabel: 'Стамбул',
+    departureDate: '2027-07-15',
+    adults: 3,
+  });
+  assert.equal(history.length, 2);
+  assert.equal(history[0].destination, 'IST');
+  assert.equal(history[0].adults, 3);
+  assert.equal(history[1].destination, 'TYO');
+
+  // Departure time slots
+  assert.equal(getDepartureTimeSlot('2027-07-15T03:15:00+03:00'), 'night');
+  assert.equal(getDepartureTimeSlot('2027-07-15T08:00:00+03:00'), 'morning');
+  assert.equal(getDepartureTimeSlot('2027-07-15T14:30:00+03:00'), 'day');
+  assert.equal(getDepartureTimeSlot('2027-07-15T21:45:00+03:00'), 'evening');
+  assert.equal(getDepartureTimeSlot('invalid'), null);
+
+  // Airlines summary sorted by cheapest price
+  const airlines = extractAirlinesSummary([
+    {
+      itineraries: [{ segments: [{ carrierCode: 'TK', carrierName: 'Turkish Airlines' }] }],
+      offers: [{ priceBaseRub: 24000 }],
+    },
+    {
+      itineraries: [{ segments: [{ carrierCode: 'SU', carrierName: 'Аэрофлот' }] }],
+      offers: [{ priceBaseRub: 18500 }],
+    },
+    {
+      itineraries: [{ segments: [{ carrierCode: 'TK', carrierName: 'Turkish Airlines' }] }],
+      offers: [{ priceBaseRub: 21000 }],
+    },
+  ]);
+  assert.equal(airlines.length, 2);
+  assert.equal(airlines[0].code, 'SU');
+  assert.equal(airlines[0].minPriceRub, 18500);
+  assert.equal(airlines[1].code, 'TK');
+  assert.equal(airlines[1].minPriceRub, 21000);
+  assert.equal(airlines[1].count, 2);
+
+  // Price chart bars normalization
+  const bars = buildPriceChartBars([
+    { date: '2027-07-10', price: 20000, currency: 'RUB', airlineName: 'TK', transfers: 0 },
+    { date: '2027-07-05', price: 10000, currency: 'RUB', airlineName: 'SU', transfers: 0 },
+    { date: '2027-07-08', price: 15000, currency: 'RUB', airlineName: 'DP', transfers: 1 },
+  ]);
+  assert.equal(bars.length, 3);
+  assert.equal(bars[0].date, '2027-07-05');
+  assert.equal(bars[0].dayNum, '5');
+  assert.equal(bars[0].heightPct, 22);
+  assert.equal(bars[0].isBest, true);
+  assert.equal(bars[2].heightPct, 100);
+  assert.equal(bars[2].isBest, false);
 });

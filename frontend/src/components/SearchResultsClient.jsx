@@ -4,9 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import PriceAlertWidget from './PriceAlertWidget.jsx';
-import { formatShortDate } from '../lib/formatters.js';
+import { formatPrice, formatShortDate } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
 import { trackGoal } from '../lib/analytics.js';
+import {
+  TIME_SLOTS,
+  extractAirlinesSummary,
+  getFlightDepartureTimeSlot,
+  getFlightPrimaryAirline,
+} from '../lib/uxHelpers.js';
 
 const SORT_OPTIONS = [
   { key: 'smart_score', label: 'Оптимальные' },
@@ -18,11 +24,24 @@ const SORT_OPTIONS = [
  * Мгновенная клиентская фильтрация и сортировка уже загруженных карточек рейсов
  * (без повторных запросов в API и без траты лимитов при переключении фильтров).
  */
-function filterAndSortFlights(rawFlights, { directOnly, withBaggage, paymentRegion, sortBy }) {
+function filterAndSortFlights(
+  rawFlights,
+  { directOnly, withBaggage, paymentRegion, selectedTimeSlots = [], selectedAirlines = [], sortBy }
+) {
   const filtered = [];
 
   for (const flight of rawFlights || []) {
     if (directOnly && Number(flight.maxStops || 0) > 0) continue;
+
+    if (selectedTimeSlots.length > 0) {
+      const slot = getFlightDepartureTimeSlot(flight);
+      if (!slot || !selectedTimeSlots.includes(slot)) continue;
+    }
+
+    if (selectedAirlines.length > 0) {
+      const carrier = getFlightPrimaryAirline(flight);
+      if (!carrier || !selectedAirlines.includes(carrier.code)) continue;
+    }
 
     let offers = flight.offers || [];
     if (withBaggage) {
@@ -77,6 +96,8 @@ export default function SearchResultsClient({
   const [directOnly, setDirectOnly] = useState(false);
   const [withBaggage, setWithBaggage] = useState(false);
   const [paymentRegion, setPaymentRegion] = useState('');
+  const [selectedTimeSlots, setSelectedTimeSlots] = useState([]);
+  const [selectedAirlines, setSelectedAirlines] = useState([]);
   const [manualRefreshTick, setManualRefreshTick] = useState(0);
   const [rawFlights, setRawFlights] = useState([]);
   const [liveFallback, setLiveFallback] = useState(null);
@@ -217,10 +238,44 @@ export default function SearchResultsClient({
     };
   }, [origin, destination, departureDate, returnDate, adults, travelClass, telegramUserId, refreshKey, manualRefreshTick]);
 
+  // При смене маршрута или дат сбрасываем выбранные авиакомпании (чтобы фильтр прошлого маршрута не скрывал новую выдачу)
+  useEffect(() => {
+    setSelectedAirlines([]);
+  }, [origin, destination, departureDate, returnDate]);
+
+  const availableAirlines = useMemo(() => extractAirlinesSummary(rawFlights), [rawFlights]);
+
   const flights = useMemo(
-    () => filterAndSortFlights(rawFlights, { directOnly, withBaggage, paymentRegion, sortBy }),
-    [rawFlights, directOnly, withBaggage, paymentRegion, sortBy]
+    () =>
+      filterAndSortFlights(rawFlights, {
+        directOnly,
+        withBaggage,
+        paymentRegion,
+        selectedTimeSlots,
+        selectedAirlines,
+        sortBy,
+      }),
+    [rawFlights, directOnly, withBaggage, paymentRegion, selectedTimeSlots, selectedAirlines, sortBy]
   );
+
+  const toggleTimeSlot = (slotKey) => {
+    setSelectedTimeSlots((prev) =>
+      prev.includes(slotKey) ? prev.filter((k) => k !== slotKey) : [...prev, slotKey]
+    );
+  };
+
+  const toggleAirline = (code) => {
+    setSelectedAirlines((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  };
+
+  const hasActiveFilters =
+    directOnly ||
+    withBaggage ||
+    Boolean(paymentRegion) ||
+    selectedTimeSlots.length > 0 ||
+    selectedAirlines.length > 0;
 
   const cheapestFoundRub = useMemo(() => {
     let min = null;
@@ -268,6 +323,55 @@ export default function SearchResultsClient({
           </div>
 
           <div>
+            <h3 className="filter-group__title">Время вылета</h3>
+            <div className="time-slot-grid" role="group" aria-label="Фильтр по времени вылета">
+              {TIME_SLOTS.map((slot) => {
+                const active = selectedTimeSlots.includes(slot.key);
+                return (
+                  <button
+                    key={slot.key}
+                    type="button"
+                    aria-pressed={active}
+                    className={`time-slot-btn${active ? ' time-slot-btn--active' : ''}`}
+                    onClick={() => toggleTimeSlot(slot.key)}
+                  >
+                    <span className="time-slot-btn__label">{slot.label}</span>
+                    <span className="time-slot-btn__range">{slot.range}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {availableAirlines.length > 1 && (
+            <div>
+              <h3 className="filter-group__title">Авиакомпании ({availableAirlines.length})</h3>
+              <div className="airline-filter-list">
+                {availableAirlines.map((airline) => {
+                  const checked = selectedAirlines.includes(airline.code);
+                  return (
+                    <label key={airline.code} className="checkbox-row airline-row">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleAirline(airline.code)}
+                      />
+                      <span className="airline-row__name" title={airline.name}>
+                        {airline.name}
+                      </span>
+                      {airline.minPriceRub ? (
+                        <span className="airline-row__price">
+                          от {formatPrice(airline.minPriceRub, 'RUB')}
+                        </span>
+                      ) : null}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div>
             <h3 className="filter-group__title">Способ оплаты</h3>
             <select
               className="field__select"
@@ -281,7 +385,7 @@ export default function SearchResultsClient({
             </select>
           </div>
 
-          {(directOnly || withBaggage || paymentRegion) && (
+          {hasActiveFilters && (
             <button
               type="button"
               className="btn btn--secondary btn--sm btn--block"
@@ -289,6 +393,8 @@ export default function SearchResultsClient({
                 setDirectOnly(false);
                 setWithBaggage(false);
                 setPaymentRegion('');
+                setSelectedTimeSlots([]);
+                setSelectedAirlines([]);
               }}
             >
               Сбросить фильтры
