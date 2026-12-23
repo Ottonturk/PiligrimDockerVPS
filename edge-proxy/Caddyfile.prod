@@ -1,5 +1,12 @@
-# Боевой конфиг Edge-прокси (подключается после успешных тестов и переключения DNS piligrim.io -> 191.44.63.28).
+# Боевой конфиг Edge-прокси (подключается после успешных тестов и переключения DNS piligrim.io -> 194.58.90.227).
 # Использование: EDGE_CADDYFILE=./Caddyfile.prod docker compose up -d --force-recreate edge-caddy
+
+{
+	servers {
+		# Используем стабильный TCP HTTP/1.1 + HTTP/2 (без HTTP/3 QUIC, который часто режется ТСПУ на мобильных сетях РФ)
+		protocols h1 h2
+	}
+}
 
 www.piligrim.io {
 	redir https://piligrim.io{uri} permanent

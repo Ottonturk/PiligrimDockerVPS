@@ -17,8 +17,8 @@
         │ HTTPS (TLS 1.3 / HTTP/2 / HTTP/3)
         ▼
 ┌──────────────────────────────────────────────┐
-│ Edge VPS — Беларусь (by-1, 186.246.54.57)    │
-│ • edge-caddy: авто-SSL Let's Encrypt         │
+│ Edge VPS — Москва Reg.cloud (msk-reg-1, 194.58.90.227) │
+│ • edge-caddy: авто-SSL Let's Encrypt (TCP h1/h2)       │
 │ • edge-nginx: дисковый кэш статики и 36 SEO  │
 │   страниц (TTFB 6–90 мс по СНГ и Европе),    │
 │   keepalive 32 до Origin, SSE без буфера     │
@@ -51,7 +51,7 @@
 - `frontend/` — Next.js 15 App Router SSR-витрина и Telegram Mini App, каталог 36 маршрутов, SEO/JSON-LD, тесты (`npm test`).
 - `bot/` — Telegram-бот `grammY` (`@PilgrimTravel_bot`), Личный кабинет подписок, фоновый планировщик уведомлений, тесты (`npm test`).
 - `proxy/` — Caddyfile для Origin VPS (`38.180.136.10`).
-- `edge-proxy/` — кэширующий Edge-прокси для СНГ VPS (`186.246.54.57`) + подробные команды функциональных и боевых проверок (см. [edge-proxy/README.md](./edge-proxy/README.md)).
+- `edge-proxy/` — кэширующий Edge-прокси для РФ/СНГ VPS (`194.58.90.227`) + подробные команды функциональных и боевых проверок (см. [edge-proxy/README.md](./edge-proxy/README.md)).
 - `tests/` — интеграционные Python-тесты (`pytest`).
 - `.github/workflows/ci.yml` — CI/CD пайплайн (lint + unit/integration tests + сборка образов в GHCR + автодеплой на Origin VPS).
 
