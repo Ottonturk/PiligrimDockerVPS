@@ -1,8 +1,8 @@
 {
 	servers {
-		# Доверяем X-Forwarded-For от наших Edge-прокси (REG.RU МСК 194.58.90.227, резерв BY 186.246.54.57) и сетей Docker,
+		# Доверяем X-Forwarded-For от нашего Московского Edge-прокси (REG.RU 194.58.90.227) и сетей Docker,
 		# чтобы rate-limiter и трекер видели реальный IP каждого пользователя.
-		trusted_proxies static private_ranges 194.58.90.227/32 186.246.54.57/32
+		trusted_proxies static private_ranges 194.58.90.227/32
 	}
 }
 

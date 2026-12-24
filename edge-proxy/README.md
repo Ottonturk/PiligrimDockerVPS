@@ -127,7 +127,13 @@ curl -sSI "$REDIRECT_URL" | grep -iE "^http/|^location:|^x-robots-|^cache-contro
 
 ## 6. Обслуживание, обновление конфигов и быстрый откат
 
-### Обновить конфиг `edge-proxy` с GitHub и очистить кэш
+### Автоматический сброс кэша Edge из GitHub Actions CI
+После каждого деплоя в `main` пайплайн `.github/workflows/ci.yml` может сам за 1 секунду очищать HTML-кэш `/var/cache/nginx/pages/*` на `194.58.90.227`. Для включения добавьте в **GitHub → Settings → Secrets and variables → Actions**:
+- `EDGE_VPS_HOST` = `194.58.90.227`
+- `EDGE_VPS_USER` = `root` (опционально, по умолчанию `root`)
+- `EDGE_VPS_SSH_KEY` = приватный SSH-ключ от `194.58.90.227` *(если на `194.58.90.227` добавлен тот же ключ, что в `VPS_SSH_KEY`, этот секрет можно не создавать)*
+
+### Обновить конфиг `edge-proxy` с GitHub и очистить кэш вручную
 ```bash
 cd /opt/piligrim-edge/repo
 git pull origin main
