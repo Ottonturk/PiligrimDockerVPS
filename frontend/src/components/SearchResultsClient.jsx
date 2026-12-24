@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import PriceAlertWidget from './PriceAlertWidget.jsx';
@@ -13,12 +14,8 @@ import {
   getFlightDepartureTimeSlot,
   getFlightPrimaryAirline,
 } from '../lib/uxHelpers.js';
-
-const SORT_OPTIONS = [
-  { key: 'smart_score', label: 'Оптимальные' },
-  { key: 'price_asc', label: 'Сначала дешёвые' },
-  { key: 'duration_asc', label: 'Сначала быстрые' },
-];
+import { getLocaleFromPathname } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
 /**
  * Мгновенная клиентская фильтрация и сортировка уже загруженных карточек рейсов
@@ -78,11 +75,11 @@ function filterAndSortFlights(
     );
   }
 
-  // smart_score — используем серверный _score или рассчитываем локально
   return filtered.sort((a, b) => (b._score ?? 0) - (a._score ?? 0) || a.bestPriceRub - b.bestPriceRub);
 }
 
 export default function SearchResultsClient({
+  locale: localeProp,
   origin,
   destination,
   departureDate,
@@ -91,6 +88,10 @@ export default function SearchResultsClient({
   travelClass = 'ECONOMY',
   refreshKey = '',
 }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).searchPage;
+
   const { isTma, telegramUserId, openPartnerLink } = useTelegram();
   const [sortBy, setSortBy] = useState('smart_score');
   const [directOnly, setDirectOnly] = useState(false);
@@ -105,6 +106,15 @@ export default function SearchResultsClient({
   const [streamStatus, setStreamStatus] = useState('');
   const [error, setError] = useState('');
 
+  const sortOptions = useMemo(
+    () => [
+      { key: 'smart_score', label: dict.sortSmart },
+      { key: 'price_asc', label: dict.sortCheapest },
+      { key: 'duration_asc', label: dict.sortFastest },
+    ],
+    [dict.sortSmart, dict.sortCheapest, dict.sortFastest]
+  );
+
   // Запрос к бэкенду отправляется при смене маршрута/дат/пассажиров ИЛИ при явном повторном запуске поиска
   useEffect(() => {
     if (!origin || !destination || !departureDate) {
@@ -118,9 +128,7 @@ export default function SearchResultsClient({
     setLoading(true);
     setError('');
     setLiveFallback(null);
-    setStreamStatus(
-      forceRefresh ? 'Обновляем выдачу у партнёров...' : 'Опрашиваем подключённых партнёров...'
-    );
+    setStreamStatus(forceRefresh ? dict.statusRefreshing : dict.statusQuerying);
 
     const query = new URLSearchParams({
       origin,
@@ -157,7 +165,7 @@ export default function SearchResultsClient({
         const data = await res.json();
         if (cancelled) return;
         if (!res.ok) {
-          setError(data.error || 'Не удалось выполнить поиск рейсов.');
+          setError(data.error || dict.errSearchFailed);
           setRawFlights([]);
         } else {
           setRawFlights(Array.isArray(data.items) ? data.items : []);
@@ -171,7 +179,7 @@ export default function SearchResultsClient({
           setStreamStatus('');
         }
       } catch {
-        if (!cancelled) setError('Сервер поиска временно недоступен. Попробуйте обновить страницу.');
+        if (!cancelled) setError(dict.errServerUnavailable);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -197,8 +205,8 @@ export default function SearchResultsClient({
         const totalCount = payload.meta?.totalProviders || 1;
         setStreamStatus(
           payload.meta?.fromCache
-            ? 'Загружено из кэша'
-            : `Получены данные (${doneCount} из ${totalCount} источников)...`
+            ? dict.statusCached
+            : dict.statusProgress(doneCount, totalCount)
         );
       } catch {}
     });
@@ -236,9 +244,19 @@ export default function SearchResultsClient({
       cancelled = true;
       es.close();
     };
-  }, [origin, destination, departureDate, returnDate, adults, travelClass, telegramUserId, refreshKey, manualRefreshTick]);
+  }, [
+    origin,
+    destination,
+    departureDate,
+    returnDate,
+    adults,
+    travelClass,
+    telegramUserId,
+    refreshKey,
+    manualRefreshTick,
+    dict,
+  ]);
 
-  // При смене маршрута или дат сбрасываем выбранные авиакомпании (чтобы фильтр прошлого маршрута не скрывал новую выдачу)
   useEffect(() => {
     setSelectedAirlines([]);
   }, [origin, destination, departureDate, returnDate]);
@@ -291,9 +309,7 @@ export default function SearchResultsClient({
   if (!origin || !destination || !departureDate) {
     return (
       <div className="card">
-        <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-          Укажите маршрут и дату вылета в форме выше, чтобы сравнить предложения партнёров.
-        </p>
+        <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{dict.emptyPrompt}</p>
       </div>
     );
   }
@@ -303,14 +319,14 @@ export default function SearchResultsClient({
       <aside className="col-12 col-lg-3">
         <div className="card filter-panel">
           <div>
-            <h2 className="filter-group__title">Фильтры рейсов</h2>
+            <h2 className="filter-group__title">{dict.filtersTitle}</h2>
             <label className="checkbox-row">
               <input
                 type="checkbox"
                 checked={directOnly}
                 onChange={(e) => setDirectOnly(e.target.checked)}
               />
-              <span>Только прямые рейсы</span>
+              <span>{dict.directOnly}</span>
             </label>
             <label className="checkbox-row">
               <input
@@ -318,15 +334,16 @@ export default function SearchResultsClient({
                 checked={withBaggage}
                 onChange={(e) => setWithBaggage(e.target.checked)}
               />
-              <span>Только с багажом</span>
+              <span>{dict.withBaggage}</span>
             </label>
           </div>
 
           <div>
-            <h3 className="filter-group__title">Время вылета</h3>
-            <div className="time-slot-grid" role="group" aria-label="Фильтр по времени вылета">
+            <h3 className="filter-group__title">{dict.departureTimeTitle}</h3>
+            <div className="time-slot-grid" role="group" aria-label={dict.departureTimeTitle}>
               {TIME_SLOTS.map((slot) => {
                 const active = selectedTimeSlots.includes(slot.key);
+                const localizedSlot = dict.timeSlots[slot.key] || slot;
                 return (
                   <button
                     key={slot.key}
@@ -335,8 +352,8 @@ export default function SearchResultsClient({
                     className={`time-slot-btn${active ? ' time-slot-btn--active' : ''}`}
                     onClick={() => toggleTimeSlot(slot.key)}
                   >
-                    <span className="time-slot-btn__label">{slot.label}</span>
-                    <span className="time-slot-btn__range">{slot.range}</span>
+                    <span className="time-slot-btn__label">{localizedSlot.label}</span>
+                    <span className="time-slot-btn__range">{localizedSlot.range}</span>
                   </button>
                 );
               })}
@@ -345,7 +362,9 @@ export default function SearchResultsClient({
 
           {availableAirlines.length > 1 && (
             <div>
-              <h3 className="filter-group__title">Авиакомпании ({availableAirlines.length})</h3>
+              <h3 className="filter-group__title">
+                {dict.airlinesTitle} ({availableAirlines.length})
+              </h3>
               <div className="airline-filter-list">
                 {availableAirlines.map((airline) => {
                   const checked = selectedAirlines.includes(airline.code);
@@ -361,7 +380,7 @@ export default function SearchResultsClient({
                       </span>
                       {airline.minPriceRub ? (
                         <span className="airline-row__price">
-                          от {formatPrice(airline.minPriceRub, 'RUB')}
+                          {dict.fromPricePrefix} {formatPrice(airline.minPriceRub, 'RUB', locale)}
                         </span>
                       ) : null}
                     </label>
@@ -372,16 +391,16 @@ export default function SearchResultsClient({
           )}
 
           <div>
-            <h3 className="filter-group__title">Способ оплаты</h3>
+            <h3 className="filter-group__title">{dict.paymentTitle}</h3>
             <select
               className="field__select"
-              aria-label="Способ оплаты"
+              aria-label={dict.paymentTitle}
               value={paymentRegion}
               onChange={(e) => setPaymentRegion(e.target.value)}
             >
-              <option value="">Любые карты</option>
-              <option value="RU">Российские карты (Мир / РФ)</option>
-              <option value="GLOBAL">Зарубежные карты (Global)</option>
+              <option value="">{dict.paymentAny}</option>
+              <option value="RU">{dict.paymentRu}</option>
+              <option value="GLOBAL">{dict.paymentGlobal}</option>
             </select>
           </div>
 
@@ -397,7 +416,7 @@ export default function SearchResultsClient({
                 setSelectedAirlines([]);
               }}
             >
-              Сбросить фильтры
+              {dict.resetFilters}
             </button>
           )}
         </div>
@@ -405,13 +424,16 @@ export default function SearchResultsClient({
 
       <section className="col-12 col-lg-9">
         <div className="disclosure-banner">
-          Выдача по маршруту <strong>{origin} → {destination}</strong> на{' '}
-          <strong>{formatShortDate(departureDate)}</strong>
-          {returnDate ? ` – ${formatShortDate(returnDate)}` : ''}. Окончательная цена и наличие
-          подтверждаются на сайте выбранного партнёра — мы не берём комиссию.
+          {dict.disclosurePrefix}{' '}
+          <strong>
+            {origin} → {destination}
+          </strong>{' '}
+          {dict.disclosureOn} <strong>{formatShortDate(departureDate, locale)}</strong>
+          {returnDate ? ` – ${formatShortDate(returnDate, locale)}` : ''}. {dict.disclosureTail}
         </div>
 
         <NearbyDatesStrip
+          locale={locale}
           origin={origin}
           destination={destination}
           departureDate={departureDate}
@@ -422,6 +444,7 @@ export default function SearchResultsClient({
         />
 
         <PriceAlertWidget
+          locale={locale}
           origin={origin}
           destination={destination}
           departureDate={departureDate}
@@ -429,8 +452,8 @@ export default function SearchResultsClient({
         />
 
         <div className="results-toolbar">
-          <div className="sort-tabs" role="tablist" aria-label="Сортировка билетов" style={{ marginBottom: 0 }}>
-            {SORT_OPTIONS.map((opt) => (
+          <div className="sort-tabs" role="tablist" aria-label={dict.filtersTitle} style={{ marginBottom: 0 }}>
+            {sortOptions.map((opt) => (
               <button
                 key={opt.key}
                 type="button"
@@ -450,13 +473,13 @@ export default function SearchResultsClient({
             disabled={loading}
             onClick={() => setManualRefreshTick((n) => n + 1)}
           >
-            {loading ? 'Обновляем...' : '↻ Обновить выдачу'}
+            {loading ? dict.refreshingBtn : dict.refreshBtn}
           </button>
         </div>
 
         {!loading && rawFlights.length > 0 && (
           <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Показано {flights.length} из {rawFlights.length} найденных рейсов
+            {dict.shownPrefix} {flights.length} {dict.shownOf} {rawFlights.length} {dict.shownSuffix}
           </p>
         )}
 
@@ -480,11 +503,8 @@ export default function SearchResultsClient({
           </div>
         ) : flights.length === 0 && !error ? (
           <div className="card">
-            <h3 style={{ margin: '0 0 8px' }}>В быстром кэше подходящих рейсов не нашлось</h3>
-            <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>
-              Попробуйте отключить часть фильтров, выбрать соседнюю дату в полосе выше или откройте
-              полный живой поиск всех авиакомпаний на эту дату.
-            </p>
+            <h3 style={{ margin: '0 0 8px' }}>{dict.noCacheTitle}</h3>
+            <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>{dict.noCacheText}</p>
             {liveFallback?.url && (
               <a
                 href={liveFallback.url}
@@ -497,6 +517,7 @@ export default function SearchResultsClient({
                     destination,
                     isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
                     placement: 'empty_state',
+                    locale,
                   });
                   if (isTma) {
                     e.preventDefault();
@@ -504,7 +525,7 @@ export default function SearchResultsClient({
                   }
                 }}
               >
-                Показать все живые рейсы ({liveFallback.label}) →
+                {dict.showAllLiveBtn} ({liveFallback.label}) →
               </a>
             )}
           </div>
@@ -512,7 +533,7 @@ export default function SearchResultsClient({
           <>
             <div className="flight-list">
               {flights.map((flight) => (
-                <FlightCard key={flight.flightHash} flight={flight} />
+                <FlightCard key={flight.flightHash} flight={flight} locale={locale} />
               ))}
             </div>
 
@@ -520,13 +541,9 @@ export default function SearchResultsClient({
               <div className="card live-fallback-card">
                 <div>
                   <h3 className="live-fallback-card__title">
-                    Нужно больше рейсов и все авиакомпании на {formatShortDate(departureDate)}?
+                    {dict.liveFallbackTitlePrefix} {formatShortDate(departureDate, locale)}?
                   </h3>
-                  <p className="live-fallback-card__text">
-                    Выше показаны лучшие найденные в быстром кэше тарифы. Откройте полный живой
-                    поиск, чтобы увидеть все доступные вылеты, стыковки и наличие мест в реальном
-                    времени — без наценок и комиссий.
-                  </p>
+                  <p className="live-fallback-card__text">{dict.liveFallbackText}</p>
                 </div>
                 <a
                   href={liveFallback.url}
@@ -540,6 +557,7 @@ export default function SearchResultsClient({
                       destination,
                       isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
                       placement: 'results_footer',
+                      locale,
                     });
                     if (isTma) {
                       e.preventDefault();
@@ -547,7 +565,7 @@ export default function SearchResultsClient({
                     }
                   }}
                 >
-                  Все живые рейсы ({liveFallback.label}) →
+                  {dict.liveFallbackBtn} ({liveFallback.label}) →
                 </a>
               </div>
             )}

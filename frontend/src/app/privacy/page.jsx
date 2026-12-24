@@ -1,62 +1,9 @@
-import { SITE_CONFIG } from '../../lib/formatters.js';
+import LegalPageView, { buildLegalMetadata } from '../../components/pages/LegalPageView.jsx';
 
-export const metadata = {
-  title: 'Политика конфиденциальности',
-  description: `Политика обработки и защиты данных пользователей сервиса ${SITE_CONFIG.brandName}.`,
-  alternates: {
-    canonical: '/privacy',
-  },
-};
+export async function generateMetadata() {
+  return buildLegalMetadata('privacy', 'ru');
+}
 
 export default function PrivacyPage() {
-  return (
-    <section className="section">
-      <div className="container">
-        <div className="card prose">
-          <h1>Политика конфиденциальности</h1>
-          <p>
-            Настоящая политика объясняет, какие технические данные обрабатывает сервис{' '}
-            <strong>{SITE_CONFIG.brandName}</strong> при использовании веб-сайта и Telegram Mini App.
-          </p>
-
-          <h2>1. Какие данные мы не собираем</h2>
-          <p>
-            Мы не продаём билеты напрямую, поэтому <strong>не собираем и не храним</strong> ваши
-            паспортные данные, номера банковских карт, CVC-коды или платёжные реквизиты. Ввод
-            персональных и платёжных данных происходит исключительно на стороне выбранного вами
-            партнёра.
-          </p>
-
-          <h2>2. Какие технические данные обрабатываются</h2>
-          <ul>
-            <li>
-              Параметры поисковых запросов (маршрут, даты, фильтры) — для формирования выдачи и
-              кэширования результатов.
-            </li>
-            <li>
-              Обезличенный хэш IP-адреса или Telegram ID (при использовании Telegram Mini App / бота)
-              — для защиты от злоупотреблений (rate limiting) и учёта переходов по партнёрским
-              ссылкам.
-            </li>
-            <li>
-              Статистика кликов по выбранным предложениям (маршрут, провайдер, время перехода) для
-              сверки корректности работы партнёрских интеграций.
-            </li>
-          </ul>
-
-          <h2>3. Переход на сайты партнёров</h2>
-          <p>
-            При переходе по кнопке «Перейти к покупке» вы попадаете на внешний ресурс партнёра, где
-            действует его собственная политика конфиденциальности и файлы cookie.
-          </p>
-
-          <h2>4. Обратная связь по вопросам данных</h2>
-          <p>
-            По любым вопросам, связанным с обработкой данных, напишите нам на{' '}
-            <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
+  return <LegalPageView pageKey="privacy" locale="ru" />;
 }

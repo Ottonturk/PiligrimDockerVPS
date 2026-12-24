@@ -1,12 +1,30 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getDefaultSearchDate } from '../lib/formatters.js';
 import { trackGoal } from '../lib/analytics.js';
 import { saveRecentSearch } from '../lib/uxHelpers.js';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
-function LocationField({ id, label, value, code, onSelect, onTextChange, placeholder }) {
+function getLocationDisplayName(loc, locale) {
+  if (locale === 'en') {
+    return loc.nameEn || loc.nameRu || loc.code;
+  }
+  return loc.nameRu || loc.nameEn || loc.code;
+}
+
+function getLocationMeta(loc, locale) {
+  if (locale === 'en') {
+    const cityPart = loc.cityEn ? `${loc.cityEn}, ` : '';
+    const countryPart = loc.countryEn || loc.countryCode || loc.countryRu || '';
+    return `${cityPart}${countryPart}`.trim();
+  }
+  return `${loc.cityRu ? `${loc.cityRu}, ` : ''}${loc.countryRu || ''}`.trim();
+}
+
+function LocationField({ id, label, value, code, locale, onSelect, onTextChange, placeholder }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
   const timerRef = useRef(null);
@@ -61,28 +79,28 @@ function LocationField({ id, label, value, code, onSelect, onTextChange, placeho
       />
       {open && suggestions.length > 0 && (
         <ul className="autocomplete-list" role="listbox">
-          {suggestions.map((loc) => (
-            <li key={loc.code} role="option">
-              <button
-                type="button"
-                className="autocomplete-item"
-                onClick={() => {
-                  onSelect(loc);
-                  setOpen(false);
-                }}
-              >
-                <span>
-                  <strong>{loc.nameRu}</strong>
-                  <span className="autocomplete-item__meta">
-                    {' '}
-                    {loc.cityRu ? `${loc.cityRu}, ` : ''}
-                    {loc.countryRu}
+          {suggestions.map((loc) => {
+            const displayName = getLocationDisplayName(loc, locale);
+            const metaText = getLocationMeta(loc, locale);
+            return (
+              <li key={loc.code} role="option">
+                <button
+                  type="button"
+                  className="autocomplete-item"
+                  onClick={() => {
+                    onSelect(loc, displayName);
+                    setOpen(false);
+                  }}
+                >
+                  <span>
+                    <strong>{displayName}</strong>
+                    {metaText && <span className="autocomplete-item__meta"> {metaText}</span>}
                   </span>
-                </span>
-                <span className="autocomplete-item__code">{loc.code}</span>
-              </button>
-            </li>
-          ))}
+                  <span className="autocomplete-item__code">{loc.code}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -90,40 +108,50 @@ function LocationField({ id, label, value, code, onSelect, onTextChange, placeho
 }
 
 export default function SearchForm({
+  locale: localeProp,
   initialOrigin = 'MOW',
-  initialOriginLabel = 'Москва',
+  initialOriginLabel = '',
   initialDestination = 'IST',
-  initialDestinationLabel = 'Стамбул',
+  initialDestinationLabel = '',
   initialDepartureDate = '',
   initialReturnDate = '',
   initialAdults = 1,
   initialTravelClass = 'ECONOMY',
 }) {
   const router = useRouter();
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).searchForm;
+
+  const resolvedInitialOriginLabel =
+    initialOriginLabel || (initialOrigin === 'MOW' ? dict.defaultOriginLabel : initialOrigin);
+  const resolvedInitialDestLabel =
+    initialDestinationLabel || (initialDestination === 'IST' ? dict.defaultDestLabel : initialDestination);
+
   const [originCode, setOriginCode] = useState(initialOrigin);
-  const [originText, setOriginText] = useState(initialOriginLabel || initialOrigin);
+  const [originText, setOriginText] = useState(resolvedInitialOriginLabel);
   const [destCode, setDestCode] = useState(initialDestination);
-  const [destText, setDestText] = useState(initialDestinationLabel || initialDestination);
+  const [destText, setDestText] = useState(resolvedInitialDestLabel);
   const [departureDate, setDepartureDate] = useState(initialDepartureDate || getDefaultSearchDate(14));
   const [returnDate, setReturnDate] = useState(initialReturnDate || '');
   const [adults, setAdults] = useState(Number(initialAdults) || 1);
   const [travelClass, setTravelClass] = useState(initialTravelClass || 'ECONOMY');
   const [error, setError] = useState('');
 
-  // Синхронизируем поля формы при навигации (например, при клике по соседней дате ±3 дня)
+  // Синхронизируем поля формы при навигации (например, при смене языка или клике по соседней дате ±3 дня)
   useEffect(() => {
     if (initialOrigin) {
       setOriginCode(initialOrigin);
-      setOriginText(initialOriginLabel || initialOrigin);
+      setOriginText(resolvedInitialOriginLabel);
     }
-  }, [initialOrigin, initialOriginLabel]);
+  }, [initialOrigin, resolvedInitialOriginLabel]);
 
   useEffect(() => {
     if (initialDestination) {
       setDestCode(initialDestination);
-      setDestText(initialDestinationLabel || initialDestination);
+      setDestText(resolvedInitialDestLabel);
     }
-  }, [initialDestination, initialDestinationLabel]);
+  }, [initialDestination, resolvedInitialDestLabel]);
 
   useEffect(() => {
     if (initialDepartureDate) {
@@ -157,19 +185,19 @@ export default function SearchForm({
     const destination = resolveIata(destCode, destText);
 
     if (!origin || !destination) {
-      setError('Выберите город вылета и прилёта из списка подсказок или укажите 3-буквенный IATA-код (например, MOW, IST).');
+      setError(dict.errInvalidIata);
       return;
     }
     if (origin === destination) {
-      setError('Город вылета и город прилёта должны отличаться.');
+      setError(dict.errSameCity);
       return;
     }
     if (!departureDate) {
-      setError('Выберите дату вылета.');
+      setError(dict.errNoDate);
       return;
     }
     if (returnDate && returnDate < departureDate) {
-      setError('Дата обратного вылета не может быть раньше даты вылета туда.');
+      setError(dict.errReturnBeforeDep);
       return;
     }
 
@@ -200,9 +228,18 @@ export default function SearchForm({
       destination,
       hasReturn: Boolean(returnDate),
       adults: Number(adults) || 1,
+      locale,
     });
 
-    router.push(`/search?${params.toString()}`);
+    router.push(`${localizePath('/search', locale)}?${params.toString()}`);
+  };
+
+  const formatAdultsOption = (n) => {
+    const cabin = travelClass === 'BUSINESS' ? dict.classBusiness : dict.classEconomy;
+    if (locale === 'en') {
+      return `${n} ${n === 1 ? 'adult' : 'adults'} · ${cabin}`;
+    }
+    return `${n} ${dict.adultShort} · ${cabin}`;
   };
 
   return (
@@ -210,26 +247,27 @@ export default function SearchForm({
       <div className="search-form__grid">
         <LocationField
           id="origin-input"
-          label="Откуда"
+          label={dict.originLabel}
           value={originText}
           code={originCode}
-          placeholder="Город или IATA (MOW)"
+          locale={locale}
+          placeholder={dict.originPlaceholder}
           onTextChange={(val) => {
             setOriginText(val);
             const upper = val.trim().toUpperCase();
             setOriginCode(/^[A-Z]{3}$/.test(upper) ? upper : '');
           }}
-          onSelect={(loc) => {
+          onSelect={(loc, displayName) => {
             setOriginCode(loc.code);
-            setOriginText(loc.nameRu);
+            setOriginText(displayName);
           }}
         />
 
         <button
           type="button"
           className="swap-btn"
-          title="Поменять направления местами"
-          aria-label="Поменять город вылета и прилёта местами"
+          title={dict.swapTitle}
+          aria-label={dict.swapTitle}
           onClick={handleSwap}
         >
           ⇄
@@ -237,34 +275,35 @@ export default function SearchForm({
 
         <LocationField
           id="destination-input"
-          label="Куда"
+          label={dict.destLabel}
           value={destText}
           code={destCode}
-          placeholder="Город или IATA (IST)"
+          locale={locale}
+          placeholder={dict.destPlaceholder}
           onTextChange={(val) => {
             setDestText(val);
             const upper = val.trim().toUpperCase();
             setDestCode(/^[A-Z]{3}$/.test(upper) ? upper : '');
           }}
-          onSelect={(loc) => {
+          onSelect={(loc, displayName) => {
             setDestCode(loc.code);
-            setDestText(loc.nameRu);
+            setDestText(displayName);
           }}
         />
 
         <div className="field">
           <div className="field__label-row">
             <label className="field__label" htmlFor="departure-date">
-              Туда
+              {dict.departureLabel}
             </label>
             {departureDate && (
               <button
                 type="button"
                 className="field__clear-link"
-                aria-label="Очистить дату вылета туда"
+                aria-label={dict.clearDepAria}
                 onClick={() => setDepartureDate('')}
               >
-                Очистить
+                {dict.clear}
               </button>
             )}
           </div>
@@ -284,8 +323,8 @@ export default function SearchForm({
               <button
                 type="button"
                 className="date-clear-btn"
-                title="Очистить дату вылета"
-                aria-label="Очистить дату вылета"
+                title={dict.clearDepAria}
+                aria-label={dict.clearDepAria}
                 onClick={() => setDepartureDate('')}
               >
                 ×
@@ -297,16 +336,16 @@ export default function SearchForm({
         <div className="field">
           <div className="field__label-row">
             <label className="field__label" htmlFor="return-date">
-              {returnDate ? 'Обратно' : 'Обратно (необяз.)'}
+              {returnDate ? dict.returnLabelFilled : dict.returnLabelEmpty}
             </label>
             {returnDate && (
               <button
                 type="button"
                 className="field__clear-link"
-                aria-label="Очистить обратную дату"
+                aria-label={dict.clearRetAria}
                 onClick={() => setReturnDate('')}
               >
-                Очистить
+                {dict.clear}
               </button>
             )}
           </div>
@@ -326,8 +365,8 @@ export default function SearchForm({
               <button
                 type="button"
                 className="date-clear-btn"
-                title="Убрать обратную дату (в одну сторону)"
-                aria-label="Убрать обратную дату"
+                title={dict.clearRetTitle}
+                aria-label={dict.clearRetAria}
                 onClick={() => setReturnDate('')}
               >
                 ×
@@ -338,7 +377,7 @@ export default function SearchForm({
 
         <div className="field">
           <label className="field__label" htmlFor="adults-select">
-            Пассажиры
+            {dict.passengersLabel}
           </label>
           <select
             id="adults-select"
@@ -348,14 +387,14 @@ export default function SearchForm({
           >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <option key={n} value={n}>
-                {n} взр. · {travelClass === 'BUSINESS' ? 'Бизнес' : 'Эконом'}
+                {formatAdultsOption(n)}
               </option>
             ))}
           </select>
         </div>
 
         <button type="submit" className="btn btn--primary">
-          Найти билеты
+          {dict.submitBtn}
         </button>
       </div>
 

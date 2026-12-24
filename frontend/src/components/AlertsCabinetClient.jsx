@@ -2,11 +2,18 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { formatPrice, formatShortDate } from '../lib/formatters.js';
 import { buildAlertsCabinetBotLink } from '../lib/alertsHelper.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
-export default function AlertsCabinetClient() {
+export default function AlertsCabinetClient({ locale: localeProp }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).alerts;
+
   const { hasVerifiedInitData, initData, botUsername } = useTelegram();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,17 +36,17 @@ export default function AlertsCabinetClient() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Не удалось загрузить список подписок.');
+        setError(data.error || dict.errLoad);
         setAlerts([]);
       } else {
         setAlerts(Array.isArray(data.items) ? data.items : []);
       }
     } catch {
-      setError('Ошибка сети при загрузке подписок. Попробуйте обновить.');
+      setError(dict.errLoad);
     } finally {
       setLoading(false);
     }
-  }, [hasVerifiedInitData, initData]);
+  }, [hasVerifiedInitData, initData, dict.errLoad]);
 
   useEffect(() => {
     loadAlerts();
@@ -56,12 +63,12 @@ export default function AlertsCabinetClient() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Не удалось удалить подписку.');
+        setError(data.error || dict.errDelete);
       } else {
         setAlerts((prev) => prev.filter((item) => item.id !== alertId));
       }
     } catch {
-      setError('Ошибка сети при удалении подписки.');
+      setError(dict.errDelete);
     } finally {
       setBusyId(null);
     }
@@ -70,7 +77,7 @@ export default function AlertsCabinetClient() {
   const handleSaveEdit = async (alert) => {
     const nextPrice = Math.round(Number(String(editPrice).replace(/[^\d]/g, '')) || 0);
     if (!Number.isFinite(nextPrice) || nextPrice < 500 || nextPrice > 2_000_000) {
-      setError('Укажите целевую цену в рублях (от 500 до 2 000 000 ₽).');
+      setError(dict.errInvalidPrice);
       return;
     }
 
@@ -92,35 +99,28 @@ export default function AlertsCabinetClient() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Не удалось обновить целевую цену.');
+        setError(data.error || dict.errUpdate);
       } else if (data.alert) {
-        setAlerts((prev) =>
-          prev.map((item) => (item.id === alert.id ? data.alert : item))
-        );
+        setAlerts((prev) => prev.map((item) => (item.id === alert.id ? data.alert : item)));
         setEditingId(null);
       }
     } catch {
-      setError('Ошибка сети при обновлении подписки.');
+      setError(dict.errUpdate);
     } finally {
       setBusyId(null);
     }
   };
 
-  // Обычный браузер (вне Telegram Mini App) — перенаправляем в бота с сохранением контекста
   if (!hasVerifiedInitData) {
     const botLink = buildAlertsCabinetBotLink(botUsername);
     return (
       <div className="card prose">
-        <h2 style={{ marginTop: 0 }}>Уведомления о снижении цен работают через Telegram</h2>
+        <h2 style={{ marginTop: 0 }}>{dict.webTitle}</h2>
         <p>
-          Личный кабинет подписок синхронизирован с нашим Telegram-ботом{' '}
-          <strong>@{botUsername}</strong>: как только цена билета по выбранному маршруту опустится
-          ниже указанного порога, бот сразу пришлёт сообщение в чат.
+          {dict.webText1Prefix} <strong>@{botUsername}</strong>
+          {dict.webText1Suffix}
         </p>
-        <p>
-          Откройте кабинет подписок напрямую в Telegram или запустите Mini App из меню бота — все
-          подписки синхронизируются автоматически.
-        </p>
+        <p>{dict.webText2}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '18px' }}>
           <a
             href={botLink}
@@ -128,10 +128,10 @@ export default function AlertsCabinetClient() {
             rel="noopener noreferrer"
             className="btn btn--primary"
           >
-            🔔 Открыть подписки в @{botUsername} →
+            {dict.webOpenBot} @{botUsername} →
           </a>
-          <Link href="/" className="btn btn--secondary">
-            Перейти к поиску билетов
+          <Link href={localizePath('/', locale)} className="btn btn--secondary">
+            {dict.webToSearch}
           </Link>
         </div>
       </div>
@@ -142,7 +142,7 @@ export default function AlertsCabinetClient() {
     <div>
       <div className="results-toolbar">
         <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary)' }}>
-          Активных подписок: <strong>{alerts.length}</strong> (общая база с ботом @{botUsername})
+          {dict.activeCount} <strong>{alerts.length}</strong> ({dict.sharedBase} @{botUsername})
         </p>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
@@ -151,16 +151,19 @@ export default function AlertsCabinetClient() {
             disabled={loading}
             onClick={loadAlerts}
           >
-            {loading ? 'Обновляем...' : '↻ Обновить'}
+            {loading ? dict.refreshing : dict.refresh}
           </button>
-          <Link href="/" className="btn btn--primary btn--sm">
-            + Новый поиск
+          <Link href={localizePath('/', locale)} className="btn btn--primary btn--sm">
+            {dict.newSearch}
           </Link>
         </div>
       </div>
 
       {error && (
-        <div className="card" style={{ borderColor: 'var(--accent-red)', color: 'var(--accent-red)', marginBottom: '14px' }}>
+        <div
+          className="card"
+          style={{ borderColor: 'var(--accent-red)', color: 'var(--accent-red)', marginBottom: '14px' }}
+        >
           {error}
         </div>
       )}
@@ -172,13 +175,12 @@ export default function AlertsCabinetClient() {
         </div>
       ) : alerts.length === 0 ? (
         <div className="card">
-          <h2 style={{ margin: '0 0 8px', fontSize: '18px' }}>Пока нет активных подписок</h2>
+          <h2 style={{ margin: '0 0 8px', fontSize: '18px' }}>{dict.emptyTitle}</h2>
           <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Выполните поиск по любому направлению и нажмите «Отслеживать цену» — бот @{botUsername}{' '}
-            будет регулярно проверять тарифы и сообщит о снижении цены.
+            {dict.emptyTextPrefix} @{botUsername} {dict.emptyTextSuffix}
           </p>
-          <Link href="/" className="btn btn--primary">
-            Найти авиабилеты →
+          <Link href={localizePath('/', locale)} className="btn btn--primary">
+            {dict.findFlightsCta}
           </Link>
         </div>
       ) : (
@@ -194,20 +196,22 @@ export default function AlertsCabinetClient() {
                       {alert.origin} → {alert.destination}
                     </span>
                     <span className="badge badge--neutral">
-                      {formatShortDate(alert.departureDate)} ({alert.departureDate})
+                      {formatShortDate(alert.departureDate, locale)} ({alert.departureDate})
                     </span>
                   </div>
 
                   <div className="alert-card__prices">
                     <span>
-                      🎯 Цель: до <strong>{formatPrice(alert.targetPriceRub, 'RUB')}</strong>
+                      {dict.targetLabel}{' '}
+                      <strong>{formatPrice(alert.targetPriceRub, 'RUB', locale)}</strong>
                     </span>
                     {alert.lastPriceRub ? (
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        · последняя проверка: <strong>{formatPrice(alert.lastPriceRub, 'RUB')}</strong>
+                        · {dict.lastCheckLabel}{' '}
+                        <strong>{formatPrice(alert.lastPriceRub, 'RUB', locale)}</strong>
                       </span>
                     ) : (
-                      <span style={{ color: 'var(--text-muted)' }}>· ожидает первой проверки</span>
+                      <span style={{ color: 'var(--text-muted)' }}>· {dict.pendingCheck}</span>
                     )}
                   </div>
 
@@ -223,7 +227,7 @@ export default function AlertsCabinetClient() {
                         style={{ maxWidth: '180px' }}
                         value={editPrice}
                         onChange={(e) => setEditPrice(e.target.value)}
-                        aria-label="Новая целевая цена в рублях"
+                        aria-label={dict.widgetInputLabel}
                       />
                       <button
                         type="button"
@@ -231,7 +235,7 @@ export default function AlertsCabinetClient() {
                         disabled={isBusy}
                         onClick={() => handleSaveEdit(alert)}
                       >
-                        Сохранить
+                        {dict.saveBtn}
                       </button>
                       <button
                         type="button"
@@ -239,7 +243,7 @@ export default function AlertsCabinetClient() {
                         disabled={isBusy}
                         onClick={() => setEditingId(null)}
                       >
-                        Отмена
+                        {dict.cancelBtn}
                       </button>
                     </div>
                   )}
@@ -247,10 +251,10 @@ export default function AlertsCabinetClient() {
 
                 <div className="alert-card__actions">
                   <Link
-                    href={`/search?origin=${alert.origin}&destination=${alert.destination}&departureDate=${alert.departureDate}&adults=1`}
+                    href={`${localizePath('/search', locale)}?origin=${alert.origin}&destination=${alert.destination}&departureDate=${alert.departureDate}&adults=1`}
                     className="btn btn--secondary btn--sm"
                   >
-                    🔎 Билеты
+                    {dict.ticketsBtn}
                   </Link>
                   <button
                     type="button"
@@ -261,7 +265,7 @@ export default function AlertsCabinetClient() {
                       setEditPrice(String(alert.targetPriceRub));
                     }}
                   >
-                    ✏️ Цена
+                    {dict.editPriceBtn}
                   </button>
                   <button
                     type="button"
@@ -269,7 +273,7 @@ export default function AlertsCabinetClient() {
                     disabled={isBusy}
                     onClick={() => handleDelete(alert.id)}
                   >
-                    🗑 Удалить
+                    {dict.deleteBtn}
                   </button>
                 </div>
               </article>

@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { formatPrice, formatShortDate } from '../lib/formatters.js';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
 function getSurroundingDates(centerIso, radius = 3) {
   const match = String(centerIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -23,6 +26,7 @@ function getSurroundingDates(centerIso, radius = 3) {
 }
 
 export default function NearbyDatesStrip({
+  locale: localeProp,
   origin,
   destination,
   departureDate,
@@ -31,6 +35,9 @@ export default function NearbyDatesStrip({
   travelClass = 'ECONOMY',
   directOnly = false,
 }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).searchPage;
   const [priceByDate, setPriceByDate] = useState({});
   const [loading, setLoading] = useState(false);
 
@@ -85,10 +92,10 @@ export default function NearbyDatesStrip({
   const minPrice = availablePrices.length > 0 ? Math.min(...availablePrices) : null;
 
   return (
-    <div className="nearby-strip" aria-label="Цены на соседние даты">
+    <div className="nearby-strip" aria-label={dict.nearbyTitle}>
       <div className="nearby-strip__header">
-        <span>Соседние даты (±3 дня)</span>
-        {loading && <span className="nearby-strip__hint">обновляем цены...</span>}
+        <span>{dict.nearbyTitle}</span>
+        {loading && <span className="nearby-strip__hint">{dict.nearbyUpdating}</span>}
       </div>
 
       <div className="nearby-strip__grid">
@@ -111,12 +118,12 @@ export default function NearbyDatesStrip({
           return (
             <Link
               key={date}
-              href={`/search?${params.toString()}`}
+              href={`${localizePath('/search', locale)}?${params.toString()}`}
               className={`nearby-day${isCurrent ? ' nearby-day--active' : ''}${isCheapest ? ' nearby-day--best' : ''}`}
             >
-              <span className="nearby-day__date">{formatShortDate(date)}</span>
+              <span className="nearby-day__date">{formatShortDate(date, locale)}</span>
               <span className="nearby-day__price">
-                {info ? formatPrice(info.price, info.currency) : '—'}
+                {info ? formatPrice(info.price, info.currency, locale) : '—'}
               </span>
             </Link>
           );

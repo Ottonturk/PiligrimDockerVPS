@@ -8,8 +8,18 @@ export default function robots() {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/flights', '/flights/', '/about', '/privacy', '/terms', '/contacts'],
-        disallow: ['/go/', '/search', '/api/', '/alerts'],
+        allow: [
+          '/',
+          '/flights',
+          '/flights/',
+          '/about',
+          '/privacy',
+          '/terms',
+          '/contacts',
+          '/en',
+          '/en/',
+        ],
+        disallow: ['/go/', '/search', '/api/', '/alerts', '/en/search', '/en/alerts'],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

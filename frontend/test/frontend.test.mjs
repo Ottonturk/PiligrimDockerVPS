@@ -6,9 +6,20 @@ import {
   EXOTIC_ROUTES,
   POPULAR_ROUTES,
   getAllRouteSlugs,
+  getLocalizedRouteBySlug,
   getRelatedRoutes,
   getRouteBySlug,
 } from '../src/lib/routesCatalog.js';
+import {
+  LOCALE_META,
+  buildLocaleAlternates,
+  getLocaleFromPathname,
+  localizePath,
+  normalizeLocale,
+  stripLocalePrefix,
+} from '../src/lib/i18n/config.js';
+import { getDictionary } from '../src/lib/i18n/dictionaries.js';
+import { ROUTES_EN_GB } from '../src/lib/i18n/routesEn.js';
 import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
@@ -269,4 +280,68 @@ test('uxHelpers handle recent searches, departure time slots, airline summaries,
   assert.equal(bars[0].isBest, true);
   assert.equal(bars[2].heightPct, 100);
   assert.equal(bars[2].isBest, false);
+});
+
+test('i18n helpers, British English dictionaries, formatters, and all 36 EN-GB routes are complete', () => {
+  // Locale detection & URL helpers
+  assert.equal(normalizeLocale('en-GB'), 'en');
+  assert.equal(normalizeLocale('EN'), 'en');
+  assert.equal(normalizeLocale('fr'), 'ru');
+  assert.equal(getLocaleFromPathname('/'), 'ru');
+  assert.equal(getLocaleFromPathname('/flights/mow-ist'), 'ru');
+  assert.equal(getLocaleFromPathname('/en'), 'en');
+  assert.equal(getLocaleFromPathname('/en/flights/mow-ist'), 'en');
+  assert.equal(getLocaleFromPathname('/english'), 'ru');
+
+  assert.equal(stripLocalePrefix('/en'), '/');
+  assert.equal(stripLocalePrefix('/en/flights/mow-ist'), '/flights/mow-ist');
+  assert.equal(stripLocalePrefix('/flights/mow-ist'), '/flights/mow-ist');
+
+  assert.equal(localizePath('/', 'ru'), '/');
+  assert.equal(localizePath('/', 'en'), '/en');
+  assert.equal(localizePath('/flights/mow-ist', 'en'), '/en/flights/mow-ist');
+  assert.equal(localizePath('/en/flights/mow-ist', 'ru'), '/flights/mow-ist');
+
+  // hreflang alternates
+  const altRu = buildLocaleAlternates('/flights/mow-ist', 'ru', 'https://piligrim.io');
+  assert.equal(altRu.canonical, 'https://piligrim.io/flights/mow-ist');
+  assert.equal(altRu.languages.ru, 'https://piligrim.io/flights/mow-ist');
+  assert.equal(altRu.languages.en, 'https://piligrim.io/en/flights/mow-ist');
+  assert.equal(altRu.languages['x-default'], 'https://piligrim.io/flights/mow-ist');
+
+  const altEn = buildLocaleAlternates('/flights/mow-ist', 'en', 'https://piligrim.io');
+  assert.equal(altEn.canonical, 'https://piligrim.io/en/flights/mow-ist');
+  assert.equal(LOCALE_META.en.htmlLang, 'en-GB');
+  assert.equal(LOCALE_META.en.ogLocale, 'en_GB');
+
+  // British English formatters
+  assert.equal(formatIsoDuration('PT3H45M', 'en'), '3h 45m');
+  assert.equal(formatShortDate('2026-07-15', 'en'), '15 Jul');
+  assert.equal(formatMonthTitle('2026-07', 'en'), 'July 2026');
+  assert.equal(getStopsLabel(0, 'en'), 'Direct');
+  assert.equal(getStopsLabel(1, 'en'), '1 stop');
+  assert.equal(getStopsLabel(2, 'en'), '2 stops');
+  assert.ok(formatPrice(14200, 'RUB', 'en').includes('14,200'));
+
+  // Dictionary & JSON-LD EN
+  const enDict = getDictionary('en');
+  assert.equal(enDict.locale, 'en');
+  assert.equal(enDict.nav.flights, 'Destinations');
+  assert.ok(enDict.footer.disclosure.includes('authorised'));
+
+  const seo = getRuntimeSeoConfig({ DOMAIN_NAME: 'piligrim.io' });
+  const enWebSite = buildWebSiteJsonLd(seo, 'en');
+  assert.equal(enWebSite.inLanguage, 'en-GB');
+  assert.equal(enWebSite.url, 'https://piligrim.io/en');
+
+  // Every curated route must have full EN-GB translation + at least 3 FAQ entries
+  for (const route of CURATED_ROUTES) {
+    assert.ok(ROUTES_EN_GB[route.slug], `Missing EN-GB route translation for ${route.slug}`);
+    const localized = getLocalizedRouteBySlug(route.slug, 'en');
+    assert.ok(localized);
+    assert.ok(localized.originName && localized.destinationName && localized.country);
+    assert.ok(localized.description && localized.description.length > 40);
+    assert.ok(Array.isArray(localized.faq) && localized.faq.length >= 3, `EN FAQ < 3 for ${route.slug}`);
+  }
+  assert.equal(getLocalizedRouteBySlug('non-existent-slug', 'en'), null);
 });

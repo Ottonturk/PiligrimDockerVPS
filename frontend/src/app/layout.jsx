@@ -1,19 +1,33 @@
+import { headers } from 'next/headers';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import { TelegramProvider } from '../components/TelegramProvider.jsx';
 import YandexMetrika from '../components/YandexMetrika.jsx';
 import { getRuntimeSeoConfig } from '../lib/seo.js';
+import { LOCALE_META, normalizeLocale } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 import './globals.css';
 
-// Читаем runtime-настройки SEO/аналитики (DOMAIN_NAME, YANDEX_VERIFICATION, GOOGLE_SITE_VERIFICATION, YANDEX_METRIKA_ID)
-// напрямую из окружения контейнера на VPS без пересборки Docker-образа.
+// Читаем runtime-настройки SEO/аналитики и текущую локаль (x-piligrim-locale из middleware)
+// напрямую при запросе без пересборки Docker-образа.
 export const dynamic = 'force-dynamic';
+
+async function getRequestLocale() {
+  const hdrs = await headers();
+  return normalizeLocale(hdrs.get('x-piligrim-locale'));
+}
 
 export async function generateMetadata() {
   const seo = getRuntimeSeoConfig();
-  const defaultTitle = `${seo.brandName} — Поиск и сравнение авиабилетов без скрытых комиссий`;
-  const defaultDescription =
-    'Независимый метапоисковик авиабилетов: сравнение цен, календарь дешёвых дат, фильтры по багажу, пересадкам и доступным способам оплаты (карты РФ и зарубежные карты).';
+  const locale = await getRequestLocale();
+  const meta = LOCALE_META[locale];
+  const dict = getDictionary(locale);
+
+  const defaultTitle =
+    locale === 'en'
+      ? `${seo.brandName} — ${dict.home.metaTitleSuffix}`
+      : `${seo.brandName} — Поиск и сравнение авиабилетов без скрытых комиссий`;
+  const defaultDescription = dict.home.metaDescription;
 
   const verification = {};
   if (seo.googleVerification) verification.google = seo.googleVerification;
@@ -28,11 +42,12 @@ export async function generateMetadata() {
     description: defaultDescription,
     openGraph: {
       type: 'website',
-      locale: 'ru_RU',
+      locale: meta.ogLocale,
+      alternateLocale: locale === 'en' ? ['ru_RU'] : ['en_GB'],
       siteName: seo.brandName,
       title: defaultTitle,
       description: defaultDescription,
-      url: seo.siteUrl,
+      url: locale === 'en' ? `${seo.siteUrl}/en` : seo.siteUrl,
     },
     twitter: {
       card: 'summary',
@@ -50,11 +65,13 @@ export const viewport = {
   themeColor: '#0b3b66',
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
   const seo = getRuntimeSeoConfig();
+  const locale = await getRequestLocale();
+  const meta = LOCALE_META[locale];
 
   return (
-    <html lang="ru">
+    <html lang={meta.htmlLang}>
       <body>
         <YandexMetrika
           counterId={seo.yandexMetrikaId}

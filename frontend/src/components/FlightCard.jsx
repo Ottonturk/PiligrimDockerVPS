@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import {
   formatIsoDuration,
   formatPrice,
@@ -10,8 +11,13 @@ import {
 } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
 import { trackGoal } from '../lib/analytics.js';
+import { getLocaleFromPathname } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
-export default function FlightCard({ flight }) {
+export default function FlightCard({ flight, locale: localeProp }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).flightCard;
   const { isTma, openPartnerLink } = useTelegram();
   const itineraries = flight.itineraries || [];
   const offers = flight.offers || [];
@@ -31,7 +37,7 @@ export default function FlightCard({ flight }) {
                 <span>
                   <strong>{firstSeg.carrierName || firstSeg.carrierCode}</strong> · {firstSeg.flightNumber}
                 </span>
-                <span>{formatShortDate(firstSeg.departureAt)}</span>
+                <span>{formatShortDate(firstSeg.departureAt, locale)}</span>
               </div>
 
               <div className="flight-leg__route">
@@ -41,10 +47,10 @@ export default function FlightCard({ flight }) {
                 </div>
 
                 <div className="flight-line">
-                  <span>{formatIsoDuration(leg.duration)}</span>
+                  <span>{formatIsoDuration(leg.duration, locale)}</span>
                   <span className="flight-line__bar" />
                   <span className={`badge ${leg.stops === 0 ? 'badge--green' : 'badge--neutral'}`}>
-                    {getStopsLabel(leg.stops)}
+                    {getStopsLabel(leg.stops, locale)}
                   </span>
                 </div>
 
@@ -66,6 +72,7 @@ export default function FlightCard({ flight }) {
               paymentRegion: offer.paymentRegion,
               currency: offer.currency,
               price: Math.round(Number(offer.priceOriginal) || 0),
+              locale,
             });
             if (isTma) {
               e.preventDefault();
@@ -76,29 +83,29 @@ export default function FlightCard({ flight }) {
           return (
             <div className="offer-row" key={offer.offerId}>
               <div className="offer-price">
-                {formatPrice(offer.priceOriginal, offer.currency)}
+                {formatPrice(offer.priceOriginal, offer.currency, locale)}
               </div>
 
               <div className="offer-meta">
                 <span className={`badge ${offer.paymentRegion === 'RU' ? 'badge--green' : 'badge--blue'}`}>
-                  {offer.paymentRegion === 'RU' ? 'Карты РФ' : 'Зарубежные карты'}
+                  {offer.paymentRegion === 'RU' ? dict.cardsRu : dict.cardsGlobal}
                 </span>
 
                 {offer.baggageIncluded ? (
-                  <span className="badge badge--green">С багажом</span>
+                  <span className="badge badge--green">{dict.baggageIncluded}</span>
                 ) : offer.baggageUnknown ? (
-                  <span className="badge badge--neutral">Багаж на сайте партнёра</span>
+                  <span className="badge badge--neutral">{dict.baggageUnknown}</span>
                 ) : (
-                  <span className="badge badge--neutral">Без багажа</span>
+                  <span className="badge badge--neutral">{dict.baggageNo}</span>
                 )}
 
                 {offer.isReferencePrice && (
-                  <span className="badge badge--amber">Ориентировочная цена GDS</span>
+                  <span className="badge badge--amber">{dict.referencePrice}</span>
                 )}
               </div>
 
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Источник: {getProviderLabel(offer.source)}
+                {dict.sourcePrefix} {getProviderLabel(offer.source, locale)}
               </div>
 
               <a
@@ -108,7 +115,7 @@ export default function FlightCard({ flight }) {
                 className="btn btn--primary btn--block"
                 onClick={handleClick}
               >
-                {offer.isReferencePrice ? 'Проверить на сайте партнёра' : 'Перейти к покупке'} →
+                {offer.isReferencePrice ? dict.ctaCheck : dict.ctaBuy} →
               </a>
             </div>
           );
