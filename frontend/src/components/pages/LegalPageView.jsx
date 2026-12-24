@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { SITE_CONFIG } from '../../lib/formatters.js';
-import { getRuntimeSeoConfig } from '../../lib/seo.js';
+import { buildOgImageUrl, getRuntimeSeoConfig } from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 
 const LEGAL_META = {
@@ -57,6 +57,7 @@ export function buildLegalMetadata(pageKey, locale = 'ru') {
   const copy = entry[loc];
   const meta = LOCALE_META[loc];
   const alternates = buildLocaleAlternates(entry.path, loc, seo.siteUrl);
+  const ogImage = buildOgImageUrl({ siteUrl: seo.siteUrl, locale: loc, type: 'home' });
 
   return {
     title: copy.title,
@@ -68,6 +69,13 @@ export function buildLegalMetadata(pageKey, locale = 'ru') {
       url: alternates.canonical,
       locale: meta.ogLocale,
       type: 'website',
+      images: [{ url: ogImage, width: 1200, height: 630, alt: copy.title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: copy.title,
+      description: copy.description,
+      images: [ogImage],
     },
   };
 }

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { formatPrice, formatShortDate } from '../lib/formatters.js';
 import { buildAlertsCabinetBotLink } from '../lib/alertsHelper.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 
@@ -15,6 +16,7 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
   const dict = getDictionary(locale).alerts;
 
   const { hasVerifiedInitData, initData, botUsername } = useTelegram();
+  const { currency, formatConvertedPrice } = useCurrency();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -203,12 +205,13 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
                   <div className="alert-card__prices">
                     <span>
                       {dict.targetLabel}{' '}
-                      <strong>{formatPrice(alert.targetPriceRub, 'RUB', locale)}</strong>
+                      <strong>{formatConvertedPrice(alert.targetPriceRub, 'RUB', locale)}</strong>
+                      {currency !== 'RUB' ? ` (${formatPrice(alert.targetPriceRub, 'RUB', locale)})` : ''}
                     </span>
                     {alert.lastPriceRub ? (
                       <span style={{ color: 'var(--text-secondary)' }}>
                         · {dict.lastCheckLabel}{' '}
-                        <strong>{formatPrice(alert.lastPriceRub, 'RUB', locale)}</strong>
+                        <strong>{formatConvertedPrice(alert.lastPriceRub, 'RUB', locale)}</strong>
                       </span>
                     ) : (
                       <span style={{ color: 'var(--text-muted)' }}>· {dict.pendingCheck}</span>

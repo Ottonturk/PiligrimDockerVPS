@@ -635,6 +635,16 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
       headers: { 'X-Telegram-Init-Data': validInitData },
     });
     assert.equal(delAlertRes.status, 200);
+
+    // Public FX rates endpoint returns RUB + USD/EUR/GBP
+    const ratesRes = await fetch(`${baseUrl}/api/v1/rates`);
+    assert.equal(ratesRes.status, 200);
+    const ratesData = await ratesRes.json();
+    assert.equal(ratesData.base, 'RUB');
+    assert.equal(ratesData.ratesToRub.RUB, 1);
+    assert.ok(ratesData.ratesToRub.USD > 0);
+    assert.ok(ratesData.ratesToRub.EUR > 0);
+    assert.ok(ratesData.ratesToRub.GBP > 0);
   } finally {
     proc.kill('SIGTERM');
   }

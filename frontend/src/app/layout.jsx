@@ -2,8 +2,9 @@ import { headers } from 'next/headers';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import { TelegramProvider } from '../components/TelegramProvider.jsx';
+import { CurrencyProvider } from '../components/CurrencyProvider.jsx';
 import YandexMetrika from '../components/YandexMetrika.jsx';
-import { getRuntimeSeoConfig } from '../lib/seo.js';
+import { buildOgImageUrl, getRuntimeSeoConfig } from '../lib/seo.js';
 import { LOCALE_META, normalizeLocale } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 import './globals.css';
@@ -28,6 +29,7 @@ export async function generateMetadata() {
       ? `${seo.brandName} — ${dict.home.metaTitleSuffix}`
       : `${seo.brandName} — Поиск и сравнение авиабилетов без скрытых комиссий`;
   const defaultDescription = dict.home.metaDescription;
+  const ogImageUrl = buildOgImageUrl({ siteUrl: seo.siteUrl, locale, type: 'home' });
 
   const verification = {};
   if (seo.googleVerification) verification.google = seo.googleVerification;
@@ -48,11 +50,20 @@ export async function generateMetadata() {
       title: defaultTitle,
       description: defaultDescription,
       url: locale === 'en' ? `${seo.siteUrl}/en` : seo.siteUrl,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: defaultTitle,
+        },
+      ],
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title: defaultTitle,
       description: defaultDescription,
+      images: [ogImageUrl],
     },
     ...(Object.keys(verification).length > 0 ? { verification } : {}),
   };
@@ -78,11 +89,13 @@ export default async function RootLayout({ children }) {
           webvisor={seo.yandexMetrikaWebvisor}
         />
         <TelegramProvider botUsername={seo.botUsername}>
-          <div className="app-shell">
-            <Header />
-            <main className="app-main">{children}</main>
-            <Footer />
-          </div>
+          <CurrencyProvider partnerLogosEnabled={seo.enablePartnerAirlineLogos}>
+            <div className="app-shell">
+              <Header />
+              <main className="app-main">{children}</main>
+              <Footer />
+            </div>
+          </CurrencyProvider>
         </TelegramProvider>
       </body>
     </html>

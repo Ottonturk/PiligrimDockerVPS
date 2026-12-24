@@ -6,7 +6,12 @@ import {
   POPULAR_ROUTES,
   getLocalizedRoutes,
 } from '../../lib/routesCatalog.js';
-import { buildBreadcrumbJsonLd, buildItemListJsonLd, getRuntimeSeoConfig } from '../../lib/seo.js';
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  buildOgImageUrl,
+  getRuntimeSeoConfig,
+} from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
 
@@ -15,6 +20,7 @@ export function buildFlightsDirectoryMetadata(locale = 'ru') {
   const dict = getDictionary(locale).flightsDir;
   const meta = LOCALE_META[locale];
   const alternates = buildLocaleAlternates('/flights', locale, seo.siteUrl);
+  const ogImage = buildOgImageUrl({ siteUrl: seo.siteUrl, locale, type: 'flights' });
 
   return {
     title: dict.metaTitle,
@@ -26,6 +32,13 @@ export function buildFlightsDirectoryMetadata(locale = 'ru') {
       url: alternates.canonical,
       locale: meta.ogLocale,
       type: 'website',
+      images: [{ url: ogImage, width: 1200, height: 630, alt: dict.metaTitle }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: dict.metaTitle,
+      description: dict.metaDescription,
+      images: [ogImage],
     },
   };
 }

@@ -5,8 +5,10 @@ import { usePathname } from 'next/navigation';
 import FlightCard from './FlightCard.jsx';
 import NearbyDatesStrip from './NearbyDatesStrip.jsx';
 import PriceAlertWidget from './PriceAlertWidget.jsx';
-import { formatPrice, formatShortDate } from '../lib/formatters.js';
+import { formatShortDate } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
+import AirlineLogo from './AirlineLogo.jsx';
 import { trackGoal } from '../lib/analytics.js';
 import {
   TIME_SLOTS,
@@ -93,6 +95,7 @@ export default function SearchResultsClient({
   const dict = getDictionary(locale).searchPage;
 
   const { isTma, telegramUserId, openPartnerLink } = useTelegram();
+  const { formatConvertedPrice } = useCurrency();
   const [sortBy, setSortBy] = useState('smart_score');
   const [directOnly, setDirectOnly] = useState(false);
   const [withBaggage, setWithBaggage] = useState(false);
@@ -375,12 +378,14 @@ export default function SearchResultsClient({
                         checked={checked}
                         onChange={() => toggleAirline(airline.code)}
                       />
+                      <AirlineLogo code={airline.code} name={airline.name} size={20} />
                       <span className="airline-row__name" title={airline.name}>
                         {airline.name}
                       </span>
                       {airline.minPriceRub ? (
                         <span className="airline-row__price">
-                          {dict.fromPricePrefix} {formatPrice(airline.minPriceRub, 'RUB', locale)}
+                          {dict.fromPricePrefix}{' '}
+                          {formatConvertedPrice(airline.minPriceRub, 'RUB', locale)}
                         </span>
                       ) : null}
                     </label>

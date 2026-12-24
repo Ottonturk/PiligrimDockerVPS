@@ -24,12 +24,24 @@ import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
   buildItemListJsonLd,
+  buildOgImageUrl,
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
   getRuntimeSeoConfig,
   parseMetrikaId,
   sanitizeVerificationCode,
 } from '../src/lib/seo.js';
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  convertCurrency,
+  normalizeCurrency,
+} from '../src/lib/currency.js';
+import {
+  getCarrierBadgeStyle,
+  getPartnerAirlineLogoUrl,
+  normalizeCarrierCode,
+} from '../src/lib/airlinesCatalog.js';
 import {
   buildAlertBotDeepLink,
   buildAlertsCabinetBotLink,
@@ -344,4 +356,43 @@ test('i18n helpers, British English dictionaries, formatters, and all 36 EN-GB r
     assert.ok(Array.isArray(localized.faq) && localized.faq.length >= 3, `EN FAQ < 3 for ${route.slug}`);
   }
   assert.equal(getLocalizedRouteBySlug('non-existent-slug', 'en'), null);
+});
+
+test('currency conversion, airline badges, and OpenGraph image URL builders work cleanly', () => {
+  // Default currency is RUB
+  assert.equal(DEFAULT_CURRENCY, 'RUB');
+  assert.deepEqual(SUPPORTED_CURRENCIES, ['RUB', 'USD', 'EUR', 'GBP']);
+  assert.equal(normalizeCurrency('gbp'), 'GBP');
+  assert.equal(normalizeCurrency('invalid'), 'RUB');
+
+  const rates = { RUB: 1, USD: 100, EUR: 110, GBP: 125 };
+  assert.equal(convertCurrency(15000, 'RUB', 'RUB', rates), 15000);
+  assert.equal(convertCurrency(15000, 'RUB', 'USD', rates), 150);
+  assert.equal(convertCurrency(12500, 'RUB', 'GBP', rates), 100);
+  assert.equal(convertCurrency(200, 'EUR', 'RUB', rates), 22000);
+  assert.equal(convertCurrency(200, 'EUR', 'USD', rates), 220);
+  assert.equal(convertCurrency(0, 'RUB', 'USD', rates), null);
+
+  // Copyright-free procedural airline badges + optional partner CDN helper
+  assert.equal(normalizeCarrierCode('tk'), 'TK');
+  assert.equal(normalizeCarrierCode('', 'Aeroflot'), 'AE');
+  const suBadge = getCarrierBadgeStyle('SU', 'Аэрофлот');
+  assert.equal(suBadge.code, 'SU');
+  assert.match(suBadge.bg, /^#[0-9a-f]{6}$/i);
+  const customBadge = getCarrierBadgeStyle('ZZ', 'Custom Air');
+  assert.equal(customBadge.code, 'ZZ');
+  assert.match(customBadge.bg, /^#[0-9a-f]{6}$/i);
+
+  assert.equal(getPartnerAirlineLogoUrl('TK', 64), 'https://pics.avs.io/al_square/64/64/TK.png');
+  assert.equal(getPartnerAirlineLogoUrl('invalid!!', 64), null);
+
+  // OpenGraph image URL builder
+  assert.equal(
+    buildOgImageUrl({ siteUrl: 'https://piligrim.io', locale: 'ru', type: 'home' }),
+    'https://piligrim.io/og?locale=ru'
+  );
+  assert.equal(
+    buildOgImageUrl({ siteUrl: 'https://piligrim.io', locale: 'en', type: 'route', slug: 'mow-tyo' }),
+    'https://piligrim.io/og?locale=en&type=route&slug=mow-tyo'
+  );
 });

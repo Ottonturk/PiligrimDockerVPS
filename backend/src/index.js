@@ -9,6 +9,7 @@ import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
 import alertsRoutes from './routes/alerts.routes.js';
+import ratesRoutes from './routes/rates.routes.js';
 import goRoutes from './routes/go.routes.js';
 
 const app = express();
@@ -80,6 +81,7 @@ app.use('/api/v1/search', searchRoutes);
 app.use('/api/v1/calendar', calendarRoutes);
 app.use('/api/v1/locations', locationsRoutes);
 app.use('/api/v1/alerts', alertsRoutes);
+app.use('/api/v1/rates', ratesRoutes);
 app.use('/go', goRoutes);
 
 await initDb();

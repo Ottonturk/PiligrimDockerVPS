@@ -2,17 +2,23 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import SearchForm from '../SearchForm.jsx';
 import PriceCalendarGrid from '../PriceCalendarGrid.jsx';
+import AirlineLogo from '../AirlineLogo.jsx';
+import PriceText from '../PriceText.jsx';
 import {
   getLocalizedRouteBySlug,
   getLocalizedRoutes,
   getRelatedRoutes,
 } from '../../lib/routesCatalog.js';
 import { fetchRouteCalendarSSR } from '../../lib/serverApi.js';
-import { buildBreadcrumbJsonLd, buildFaqJsonLd, getRuntimeSeoConfig } from '../../lib/seo.js';
+import {
+  buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
+  buildOgImageUrl,
+  getRuntimeSeoConfig,
+} from '../../lib/seo.js';
 import {
   SITE_CONFIG,
   formatMonthTitle,
-  formatPrice,
   formatShortDate,
   getDefaultCalendarMonth,
   getStopsLabel,
@@ -27,6 +33,12 @@ export function buildRouteHubMetadata(slug, locale = 'ru') {
   const seo = getRuntimeSeoConfig();
   const meta = LOCALE_META[locale];
   const alternates = buildLocaleAlternates(`/flights/${route.slug}`, locale, seo.siteUrl);
+  const ogImage = buildOgImageUrl({
+    siteUrl: seo.siteUrl,
+    locale,
+    type: 'route',
+    slug: route.slug,
+  });
 
   const title =
     locale === 'en'
@@ -48,6 +60,13 @@ export function buildRouteHubMetadata(slug, locale = 'ru') {
       url: alternates.canonical,
       locale: meta.ogLocale,
       type: 'article',
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [ogImage],
     },
   };
 }
@@ -171,10 +190,25 @@ export default async function RouteHubView({ slug, locale = 'ru' }) {
                         <td>
                           <strong>{formatShortDate(day.date, locale)}</strong> ({day.date})
                         </td>
-                        <td>{day.airlineName || day.airline}</td>
+                        <td>
+                          <span className="carrier-inline">
+                            <AirlineLogo
+                              code={day.airline}
+                              name={day.airlineName || day.airline}
+                              size={22}
+                            />
+                            <span>{day.airlineName || day.airline}</span>
+                          </span>
+                        </td>
                         <td>{getStopsLabel(day.transfers, locale)}</td>
                         <td>
-                          <strong>{formatPrice(day.price, day.currency, locale)}</strong>
+                          <strong>
+                            <PriceText
+                              amount={day.price}
+                              sourceCurrency={day.currency}
+                              locale={locale}
+                            />
+                          </strong>
                         </td>
                         <td>
                           <Link

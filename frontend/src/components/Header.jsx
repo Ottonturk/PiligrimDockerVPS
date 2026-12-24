@@ -11,8 +11,34 @@ import {
   localizePath,
   stripLocalePrefix,
 } from '../lib/i18n/config.js';
+import { CURRENCY_META, SUPPORTED_CURRENCIES } from '../lib/currency.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
+
+function CurrencySwitcher({ locale, compact = false }) {
+  const dict = getDictionary(locale);
+  const { currency, setCurrency } = useCurrency();
+
+  return (
+    <select
+      className={`currency-select${compact ? ' currency-select--compact' : ''}`}
+      value={currency}
+      aria-label={dict.nav.currencySwitchLabel}
+      title={dict.nav.currencySwitchLabel}
+      onChange={(e) => setCurrency(e.target.value)}
+    >
+      {SUPPORTED_CURRENCIES.map((code) => {
+        const meta = CURRENCY_META[code];
+        return (
+          <option key={code} value={code}>
+            {meta.symbol} {code}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
 
 function LanguageSwitcherInner({ pathname, locale, compact = false, onSwitch }) {
   const searchParams = useSearchParams();
@@ -120,6 +146,7 @@ export default function Header() {
                 {dict.nav.tmaAlerts}
               </Link>
             </nav>
+            <CurrencySwitcher locale={locale} compact />
             <LanguageSwitcher pathname={pathname} locale={locale} compact />
           </div>
         </div>
@@ -153,6 +180,7 @@ export default function Header() {
               </Link>
             );
           })}
+          <CurrencySwitcher locale={locale} />
           <LanguageSwitcher pathname={pathname} locale={locale} />
         </nav>
 
@@ -189,6 +217,10 @@ export default function Header() {
                 </Link>
               );
             })}
+            <div className="mobile-nav__lang">
+              <span>{dict.nav.currencySwitchLabel}</span>
+              <CurrencySwitcher locale={locale} compact />
+            </div>
             <div className="mobile-nav__lang">
               <span>{dict.nav.langSwitchLabel}</span>
               <LanguageSwitcher

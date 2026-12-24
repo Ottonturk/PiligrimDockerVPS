@@ -9,7 +9,12 @@ import {
   getLocalizedRoutes,
 } from '../../lib/routesCatalog.js';
 import { pluralizeRu } from '../../lib/formatters.js';
-import { buildOrganizationJsonLd, buildWebSiteJsonLd, getRuntimeSeoConfig } from '../../lib/seo.js';
+import {
+  buildOgImageUrl,
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  getRuntimeSeoConfig,
+} from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
 
@@ -19,6 +24,7 @@ export function buildHomeMetadata(locale = 'ru') {
   const meta = LOCALE_META[locale];
   const title = `${seo.brandName} — ${dict.metaTitleSuffix}`;
   const alternates = buildLocaleAlternates('/', locale, seo.siteUrl);
+  const ogImage = buildOgImageUrl({ siteUrl: seo.siteUrl, locale, type: 'home' });
 
   return {
     title: {
@@ -32,6 +38,13 @@ export function buildHomeMetadata(locale = 'ru') {
       url: alternates.canonical,
       locale: meta.ogLocale,
       type: 'website',
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: dict.metaDescription,
+      images: [ogImage],
     },
   };
 }

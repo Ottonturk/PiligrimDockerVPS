@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { formatPrice, formatShortDate } from '../lib/formatters.js';
+import { formatShortDate } from '../lib/formatters.js';
+import { useCurrency } from './CurrencyProvider.jsx';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 
@@ -38,6 +39,7 @@ export default function NearbyDatesStrip({
   const pathname = usePathname() || '/';
   const locale = localeProp || getLocaleFromPathname(pathname);
   const dict = getDictionary(locale).searchPage;
+  const { formatConvertedPrice } = useCurrency();
   const [priceByDate, setPriceByDate] = useState({});
   const [loading, setLoading] = useState(false);
 
@@ -123,7 +125,7 @@ export default function NearbyDatesStrip({
             >
               <span className="nearby-day__date">{formatShortDate(date, locale)}</span>
               <span className="nearby-day__price">
-                {info ? formatPrice(info.price, info.currency, locale) : '—'}
+                {info ? formatConvertedPrice(info.price, info.currency, locale) : '—'}
               </span>
             </Link>
           );
