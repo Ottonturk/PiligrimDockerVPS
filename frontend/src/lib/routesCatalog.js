@@ -278,6 +278,8 @@ export const EXOTIC_ROUTES = [
   },
 ];
 
+import { ROUTES_EN_GB } from './i18n/routesEn.js';
+
 export const POPULAR_ROUTES = [
   {
     slug: 'mow-ist',
@@ -1228,6 +1230,30 @@ export const CURATED_ROUTES = [...POPULAR_ROUTES, ...EXOTIC_ROUTES, ...ASIA_ROUT
 export function getRouteBySlug(slug) {
   const clean = String(slug || '').trim().toLowerCase();
   return CURATED_ROUTES.find((route) => route.slug === clean) || null;
+}
+
+/**
+ * Слой абстракции локализованного маршрута (готов под будущую CMS, например Directus).
+ */
+export function localizeRoute(route, locale = 'ru') {
+  if (!route) return null;
+  if (locale !== 'en') return route;
+  const en = ROUTES_EN_GB[route.slug];
+  if (!en) return route;
+  return {
+    ...route,
+    ...en,
+    originFrom: en.originName,
+    destinationTo: en.destinationName,
+  };
+}
+
+export function getLocalizedRouteBySlug(slug, locale = 'ru') {
+  return localizeRoute(getRouteBySlug(slug), locale);
+}
+
+export function getLocalizedRoutes(routes = CURATED_ROUTES, locale = 'ru') {
+  return routes.map((route) => localizeRoute(route, locale));
 }
 
 export function getAllRouteSlugs() {

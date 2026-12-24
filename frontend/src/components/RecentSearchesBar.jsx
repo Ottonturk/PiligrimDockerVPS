@@ -2,11 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { formatShortDate } from '../lib/formatters.js';
 import { clearRecentSearches, loadRecentSearches, removeRecentSearch } from '../lib/uxHelpers.js';
 import { trackGoal } from '../lib/analytics.js';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
-export default function RecentSearchesBar() {
+export default function RecentSearchesBar({ locale: localeProp }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).recentSearches;
   const [items, setItems] = useState([]);
 
   useEffect(() => {
@@ -18,9 +24,9 @@ export default function RecentSearchesBar() {
   }
 
   return (
-    <div className="recent-searches" aria-label="Недавние поиски">
+    <div className="recent-searches" aria-label={dict.title}>
       <div className="recent-searches__header">
-        <span className="recent-searches__title">Недавние поиски</span>
+        <span className="recent-searches__title">{dict.title}</span>
         <button
           type="button"
           className="recent-searches__clear"
@@ -29,7 +35,7 @@ export default function RecentSearchesBar() {
             setItems([]);
           }}
         >
-          Очистить
+          {dict.clear}
         </button>
       </div>
 
@@ -45,21 +51,28 @@ export default function RecentSearchesBar() {
           if (item.returnDate) params.set('returnDate', item.returnDate);
 
           const dateLabel = item.returnDate
-            ? `${formatShortDate(item.departureDate)} – ${formatShortDate(item.returnDate)}`
-            : formatShortDate(item.departureDate);
+            ? `${formatShortDate(item.departureDate, locale)} – ${formatShortDate(item.returnDate, locale)}`
+            : formatShortDate(item.departureDate, locale);
+
+          const adultsNum = item.adults || 1;
+          const adultsLabel =
+            locale === 'en'
+              ? `${adultsNum} ${adultsNum === 1 ? 'adult' : 'adults'}`
+              : `${adultsNum} ${dict.adultShort}`;
 
           return (
             <div key={item.id} className="recent-chip">
               <Link
-                href={`/search?${params.toString()}`}
+                href={`${localizePath('/search', locale)}?${params.toString()}`}
                 className="recent-chip__link"
                 onClick={() => {
                   trackGoal('flight_search', {
                     origin: item.origin,
                     destination: item.destination,
                     hasReturn: Boolean(item.returnDate),
-                    adults: item.adults || 1,
+                    adults: adultsNum,
                     source: 'recent_searches',
+                    locale,
                   });
                 }}
               >
@@ -67,14 +80,14 @@ export default function RecentSearchesBar() {
                   {item.originLabel} → {item.destinationLabel}
                 </span>
                 <span className="recent-chip__meta">
-                  {dateLabel} · {item.adults || 1} взр.
+                  {dateLabel} · {adultsLabel}
                 </span>
               </Link>
               <button
                 type="button"
                 className="recent-chip__remove"
-                aria-label={`Удалить поиск ${item.originLabel} — ${item.destinationLabel}`}
-                title="Убрать из истории"
+                aria-label={`${dict.removeTitle}: ${item.originLabel} — ${item.destinationLabel}`}
+                title={dict.removeTitle}
                 onClick={() => setItems(removeRecentSearch(item.id))}
               >
                 ×

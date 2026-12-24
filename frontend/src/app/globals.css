@@ -288,6 +288,68 @@ a:hover {
   font-weight: 600;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.lang-switch__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lang-switch__item:hover {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.lang-switch__item--active {
+  background: var(--brand-primary);
+  color: #ffffff;
+}
+
+.lang-switch__item--active:hover {
+  color: #ffffff;
+}
+
+.lang-switch--compact .lang-switch__item {
+  min-width: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.mobile-nav__lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 4px;
+  margin-top: 6px;
+  border-top: 1px solid var(--border-color);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 /* TMA Compact Header & Footer */
 .tma-header {
   position: sticky;

@@ -2,17 +2,25 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { formatPrice, formatShortDate } from '../lib/formatters.js';
 import { buildAlertBotDeepLink, suggestTargetPriceRub } from '../lib/alertsHelper.js';
 import { trackGoal } from '../lib/analytics.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 
 export default function PriceAlertWidget({
+  locale: localeProp,
   origin,
   destination,
   departureDate,
   bestPriceRub = null,
 }) {
+  const pathname = usePathname() || '/';
+  const locale = localeProp || getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale).alerts;
+
   const { hasVerifiedInitData, initData, botUsername } = useTelegram();
   const [expanded, setExpanded] = useState(false);
   const [priceInput, setPriceInput] = useState(() => String(suggestTargetPriceRub(bestPriceRub)));
@@ -21,7 +29,6 @@ export default function PriceAlertWidget({
   const [savedAlert, setSavedAlert] = useState(null);
   const [error, setError] = useState('');
 
-  // Сбрасываем состояние при смене маршрута или даты
   useEffect(() => {
     setSavedAlert(null);
     setError('');
@@ -29,7 +36,6 @@ export default function PriceAlertWidget({
     setPriceInput(String(suggestTargetPriceRub(bestPriceRub)));
   }, [origin, destination, departureDate]);
 
-  // Автоподстройка рекомендуемого порога (-10% от лучшей цены), пока пользователь сам не правил поле
   useEffect(() => {
     if (!userEdited && bestPriceRub) {
       setPriceInput(String(suggestTargetPriceRub(bestPriceRub)));
@@ -54,7 +60,7 @@ export default function PriceAlertWidget({
     setError('');
 
     if (!Number.isFinite(parsedPrice) || parsedPrice < 500 || parsedPrice > 2_000_000) {
-      setError('Укажите целевую цену в рублях (от 500 до 2 000 000 ₽).');
+      setError(dict.errInvalidPrice);
       return;
     }
 
@@ -75,7 +81,7 @@ export default function PriceAlertWidget({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Не удалось сохранить подписку.');
+        setError(data.error || dict.errSaveFailed);
         return;
       }
 
@@ -85,9 +91,10 @@ export default function PriceAlertWidget({
         destination,
         targetPriceRub: parsedPrice,
         channel: 'tma',
+        locale,
       });
     } catch {
-      setError('Ошибка сети при сохранении подписки. Попробуйте ещё раз.');
+      setError(dict.errNetworkSave);
     } finally {
       setSaving(false);
     }
@@ -98,13 +105,17 @@ export default function PriceAlertWidget({
       <div className="alert-widget alert-widget--saved">
         <div className="alert-widget__row">
           <div>
-            <strong>🔔 Подписка активна:</strong> {savedAlert.origin} → {savedAlert.destination} (
-            {formatShortDate(savedAlert.departureDate)}) до{' '}
-            <strong>{formatPrice(savedAlert.targetPriceRub, 'RUB')}</strong>. Бот @{botUsername}{' '}
-            пришлёт уведомление, когда цена снизится.
+            <strong>{dict.widgetSavedPrefix}</strong> {savedAlert.origin} → {savedAlert.destination} (
+            {formatShortDate(savedAlert.departureDate, locale)}) {dict.widgetSavedUpTo}{' '}
+            <strong>{formatPrice(savedAlert.targetPriceRub, 'RUB', locale)}</strong>. @{botUsername}{' '}
+            {dict.widgetSavedBotNote}
           </div>
-          <Link href="/alerts" className="btn btn--secondary btn--sm" style={{ flexShrink: 0 }}>
-            Мои подписки →
+          <Link
+            href={localizePath('/alerts', locale)}
+            className="btn btn--secondary btn--sm"
+            style={{ flexShrink: 0 }}
+          >
+            {dict.widgetMyAlerts}
           </Link>
         </div>
       </div>
@@ -115,12 +126,14 @@ export default function PriceAlertWidget({
     <div className="alert-widget">
       <div className="alert-widget__row">
         <div className="alert-widget__summary">
-          <strong>🔔 Следить за ценой {origin} → {destination}</strong>{' '}
-          <span className="alert-widget__meta">({formatShortDate(departureDate)})</span>
+          <strong>
+            {dict.widgetTrackPrefix} {origin} → {destination}
+          </strong>{' '}
+          <span className="alert-widget__meta">({formatShortDate(departureDate, locale)})</span>
           {bestPriceRub ? (
             <span className="alert-widget__meta">
               {' '}
-              · сейчас от {formatPrice(bestPriceRub, 'RUB')}
+              · {dict.widgetNowFrom} {formatPrice(bestPriceRub, 'RUB', locale)}
             </span>
           ) : null}
         </div>
@@ -130,7 +143,7 @@ export default function PriceAlertWidget({
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
         >
-          {expanded ? 'Скрыть' : 'Отслеживать цену'}
+          {expanded ? dict.widgetHide : dict.widgetExpand}
         </button>
       </div>
 
@@ -138,7 +151,7 @@ export default function PriceAlertWidget({
         <form className="alert-widget__form" onSubmit={handleTmaSubmit}>
           <div className="alert-widget__input-group">
             <label htmlFor="alert-target-price" className="field__label">
-              Уведомить, если цена упадёт до (₽)
+              {dict.widgetInputLabel}
             </label>
             <input
               id="alert-target-price"
@@ -158,7 +171,7 @@ export default function PriceAlertWidget({
 
           {hasVerifiedInitData ? (
             <button type="submit" className="btn btn--primary" disabled={saving}>
-              {saving ? 'Сохраняем...' : '🔔 Сохранить подписку'}
+              {saving ? dict.widgetSaving : dict.widgetSaveTma}
             </button>
           ) : (
             <a
@@ -172,10 +185,11 @@ export default function PriceAlertWidget({
                   destination,
                   targetPriceRub: parsedPrice >= 500 ? parsedPrice : suggestTargetPriceRub(bestPriceRub),
                   channel: 'web_deeplink',
+                  locale,
                 });
               }}
             >
-              🔔 Подписаться в @{botUsername} →
+              {dict.widgetSaveWebPrefix} @{botUsername} →
             </a>
           )}
 

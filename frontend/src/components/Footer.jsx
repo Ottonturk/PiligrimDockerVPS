@@ -1,11 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { CURATED_ROUTES } from '../lib/routesCatalog.js';
+import { usePathname } from 'next/navigation';
+import { CURATED_ROUTES, getLocalizedRoutes } from '../lib/routesCatalog.js';
 import { SITE_CONFIG } from '../lib/formatters.js';
+import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
+import { getDictionary } from '../lib/i18n/dictionaries.js';
 import { useTelegram } from './TelegramProvider.jsx';
 
 export default function Footer() {
+  const pathname = usePathname() || '/';
+  const locale = getLocaleFromPathname(pathname);
+  const dict = getDictionary(locale);
   const { isTma } = useTelegram();
 
   // В Telegram Mini App скрываем тяжёлый веб-футер, оставляя компактное уведомление
@@ -14,15 +20,15 @@ export default function Footer() {
       <footer className="tma-footer">
         <div className="container">
           <p className="tma-footer__note">
-            {SITE_CONFIG.brandName} — независимый метапоисковик. Мы не продаём билеты напрямую и не берём комиссию.{' '}
-            <Link href="/about">Подробнее</Link>
+            {SITE_CONFIG.brandName} — {dict.footer.tmaNote}{' '}
+            <Link href={localizePath('/about', locale)}>{dict.footer.tmaMore}</Link>
           </p>
         </div>
       </footer>
     );
   }
 
-  const topRoutes = CURATED_ROUTES.slice(0, 6);
+  const topRoutes = getLocalizedRoutes(CURATED_ROUTES.slice(0, 6), locale);
 
   return (
     <footer className="site-footer">
@@ -33,63 +39,58 @@ export default function Footer() {
               <span className="brand__icon" aria-hidden="true">✈</span>
               <span className="brand__name">{SITE_CONFIG.brandName}</span>
             </div>
-            <p className="footer-desc">
-              Независимый сервис поиска и сравнения цен на авиабилеты. Мы помогаем сравнить тарифы
-              с учётом багажа, пересадок и доступных способов оплаты — без скрытых наценок.
-            </p>
+            <p className="footer-desc">{dict.footer.desc}</p>
           </div>
 
           <div className="col-12 col-sm-6 col-md-6 col-lg-3">
-            <h3 className="footer-heading">Популярные направления</h3>
+            <h3 className="footer-heading">{dict.footer.popularHeading}</h3>
             <ul className="footer-links">
               {topRoutes.map((route) => (
                 <li key={route.slug}>
-                  <Link href={`/flights/${route.slug}`}>
+                  <Link href={localizePath(`/flights/${route.slug}`, locale)}>
                     {route.originName} — {route.destinationName}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/flights">Все направления →</Link>
+                <Link href={localizePath('/flights', locale)}>{dict.footer.allRoutes}</Link>
               </li>
             </ul>
           </div>
 
           <div className="col-12 col-sm-6 col-md-6 col-lg-2">
-            <h3 className="footer-heading">О проекте</h3>
+            <h3 className="footer-heading">{dict.footer.projectHeading}</h3>
             <ul className="footer-links">
               <li>
-                <Link href="/about">О сервисе</Link>
+                <Link href={localizePath('/about', locale)}>{dict.footer.linkAbout}</Link>
               </li>
               <li>
-                <Link href="/contacts">Контакты</Link>
+                <Link href={localizePath('/contacts', locale)}>{dict.footer.linkContacts}</Link>
               </li>
               <li>
-                <Link href="/terms">Соглашение</Link>
+                <Link href={localizePath('/terms', locale)}>{dict.footer.linkTerms}</Link>
               </li>
               <li>
-                <Link href="/privacy">Конфиденциальность</Link>
+                <Link href={localizePath('/privacy', locale)}>{dict.footer.linkPrivacy}</Link>
               </li>
             </ul>
           </div>
 
           <div className="col-12 col-md-6 col-lg-3">
-            <h3 className="footer-heading">Прозрачность</h3>
-            <p className="footer-disclosure">
-              Мы не продаём авиабилеты напрямую и не взимаем комиссию с покупателей. При клике на
-              выбранный билет вы переходите на сайт официального партнёра (Aviasales, авиакомпании
-              или онлайн-кассы) для оформления бронирования.
-            </p>
+            <h3 className="footer-heading">{dict.footer.transparencyHeading}</h3>
+            <p className="footer-disclosure">{dict.footer.disclosure}</p>
             <p className="footer-contact">
-              Обратная связь:{' '}
+              {dict.footer.feedbackLabel}{' '}
               <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>
             </p>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} {SITE_CONFIG.brandName}. Все права защищены.</span>
-          <span>Партнёрский метапоисковик авиабилетов</span>
+          <span>
+            © {new Date().getFullYear()} {SITE_CONFIG.brandName}. {dict.footer.rights}
+          </span>
+          <span>{dict.footer.bottomTag}</span>
         </div>
       </div>
     </footer>

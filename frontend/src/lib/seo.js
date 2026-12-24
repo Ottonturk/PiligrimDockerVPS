@@ -48,7 +48,7 @@ export function getRuntimeSeoConfig(env = process.env) {
   };
 }
 
-export function buildOrganizationJsonLd(seo) {
+export function buildOrganizationJsonLd(seo, locale = 'ru') {
   const siteUrl = normalizeSiteUrl(seo?.siteUrl);
   const brandName = seo?.brandName || 'Piligrim Flights';
   const contactEmail = seo?.contactEmail || 'support@piligrim.io';
@@ -63,23 +63,25 @@ export function buildOrganizationJsonLd(seo) {
       '@type': 'ContactPoint',
       contactType: 'customer support',
       email: contactEmail,
-      availableLanguage: ['Russian'],
+      availableLanguage: locale === 'en' ? ['English', 'Russian'] : ['Russian', 'English'],
     },
   };
 }
 
-export function buildWebSiteJsonLd(seo) {
+export function buildWebSiteJsonLd(seo, locale = 'ru') {
   const siteUrl = normalizeSiteUrl(seo?.siteUrl);
   const brandName = seo?.brandName || 'Piligrim Flights';
+  const isEn = locale === 'en';
 
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: brandName,
-    url: siteUrl,
-    inLanguage: 'ru-RU',
-    description:
-      'Независимый метапоисковик авиабилетов: сравнение цен, календарь дешёвых дат, фильтры по пересадкам, багажу и доступным способам оплаты без комиссии.',
+    url: isEn ? `${siteUrl}/en` : siteUrl,
+    inLanguage: isEn ? 'en-GB' : 'ru-RU',
+    description: isEn
+      ? 'Independent flight metasearch engine: compare airline fares, inspect low-fare calendars, and filter by stops, baggage, and payment cards with no hidden fees.'
+      : 'Независимый метапоисковик авиабилетов: сравнение цен, календарь дешёвых дат, фильтры по пересадкам, багажу и доступным способам оплаты без комиссии.',
   };
 }
 
@@ -118,18 +120,22 @@ export function buildFaqJsonLd(faqItems = []) {
   };
 }
 
-export function buildItemListJsonLd(routes = [], siteUrl) {
+export function buildItemListJsonLd(routes = [], siteUrl, locale = 'ru') {
   const base = normalizeSiteUrl(siteUrl);
+  const isEn = locale === 'en';
+  const pathPrefix = isEn ? '/en/flights/' : '/flights/';
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'Каталог направлений авиабилетов',
+    name: isEn ? 'Flight destinations directory' : 'Каталог направлений авиабилетов',
     numberOfItems: routes.length,
     itemListElement: routes.map((route, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
-      name: `Авиабилеты ${route.originName} — ${route.destinationName}`,
-      url: `${base}/flights/${route.slug}`,
+      name: isEn
+        ? `Flights ${route.originName} — ${route.destinationName}`
+        : `Авиабилеты ${route.originName} — ${route.destinationName}`,
+      url: `${base}${pathPrefix}${route.slug}`,
     })),
   };
 }
