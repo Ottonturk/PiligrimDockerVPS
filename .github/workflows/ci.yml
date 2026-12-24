@@ -131,3 +131,32 @@ jobs:
             docker image prune -f
             docker logout ghcr.io || true
           EOF
+
+      - name: Purge HTML page cache on Edge VPS (optional)
+        env:
+          EDGE_VPS_HOST: ${{ secrets.EDGE_VPS_HOST }}
+          EDGE_VPS_USER: ${{ secrets.EDGE_VPS_USER }}
+          EDGE_VPS_SSH_KEY: ${{ secrets.EDGE_VPS_SSH_KEY }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$EDGE_VPS_HOST" ]; then
+            echo "EDGE_VPS_HOST secret is not set; skipping Edge cache purge."
+            exit 0
+          fi
+
+          EDGE_USER="${EDGE_VPS_USER:-root}"
+          KEY_CONTENT="${EDGE_VPS_SSH_KEY:-$VPS_SSH_KEY}"
+          if [ -z "$KEY_CONTENT" ]; then
+            echo "No SSH key available for Edge VPS; skipping Edge cache purge."
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          printf "%s\n" "$KEY_CONTENT" > ~/.ssh/edge_key
+          chmod 600 ~/.ssh/edge_key
+
+          # Очищаем только HTML-кэш страниц (/var/cache/nginx/pages/*);
+          # статику /_next/static/* с content-хэшами сохраняем, чтобы открытые вкладки не ловили 404.
+          ssh -i ~/.ssh/edge_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 "${EDGE_USER}@${EDGE_VPS_HOST}" \
+            'cd /opt/piligrim-edge/repo/edge-proxy && docker compose exec -T edge-nginx sh -c "rm -rf /var/cache/nginx/pages/*" && echo "Edge HTML page cache purged."' \
+            || echo "Warning: Edge cache purge failed (origin deploy succeeded; Edge TTL will refresh automatically within 15m)."
