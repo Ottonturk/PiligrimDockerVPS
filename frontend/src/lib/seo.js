@@ -35,6 +35,10 @@ export function getRuntimeSeoConfig(env = process.env) {
     String(env.BOT_USERNAME || env.NEXT_PUBLIC_BOT_USERNAME || 'PilgrimTravel_bot')
       .trim()
       .replace(/^@/, '') || 'PilgrimTravel_bot';
+  const enablePartnerAirlineLogos =
+    String(env.ENABLE_PARTNER_AIRLINE_LOGOS || env.NEXT_PUBLIC_ENABLE_PARTNER_AIRLINE_LOGOS || '')
+      .trim()
+      .toLowerCase() === 'true';
 
   return {
     siteUrl,
@@ -45,7 +49,24 @@ export function getRuntimeSeoConfig(env = process.env) {
     yandexMetrikaId,
     yandexMetrikaWebvisor,
     botUsername,
+    enablePartnerAirlineLogos,
   };
+}
+
+/**
+ * Формирует URL динамической OpenGraph-картинки (1200x630 PNG, генерируется нашим /og без чужих фото).
+ */
+export function buildOgImageUrl({ siteUrl, locale = 'ru', type = 'home', slug = '' } = {}) {
+  const base = normalizeSiteUrl(siteUrl);
+  const loc = String(locale || 'ru').trim().toLowerCase() === 'en' ? 'en' : 'ru';
+  const params = new URLSearchParams({ locale: loc });
+  if (type && type !== 'home') {
+    params.set('type', String(type).trim().toLowerCase());
+  }
+  if (slug) {
+    params.set('slug', String(slug).trim().toLowerCase());
+  }
+  return `${base}/og?${params.toString()}`;
 }
 
 export function buildOrganizationJsonLd(seo, locale = 'ru') {

@@ -7,6 +7,7 @@ import { formatPrice, formatShortDate } from '../lib/formatters.js';
 import { buildAlertBotDeepLink, suggestTargetPriceRub } from '../lib/alertsHelper.js';
 import { trackGoal } from '../lib/analytics.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 
@@ -22,6 +23,7 @@ export default function PriceAlertWidget({
   const dict = getDictionary(locale).alerts;
 
   const { hasVerifiedInitData, initData, botUsername } = useTelegram();
+  const { currency, formatConvertedPrice } = useCurrency();
   const [expanded, setExpanded] = useState(false);
   const [priceInput, setPriceInput] = useState(() => String(suggestTargetPriceRub(bestPriceRub)));
   const [userEdited, setUserEdited] = useState(false);
@@ -107,7 +109,8 @@ export default function PriceAlertWidget({
           <div>
             <strong>{dict.widgetSavedPrefix}</strong> {savedAlert.origin} → {savedAlert.destination} (
             {formatShortDate(savedAlert.departureDate, locale)}) {dict.widgetSavedUpTo}{' '}
-            <strong>{formatPrice(savedAlert.targetPriceRub, 'RUB', locale)}</strong>. @{botUsername}{' '}
+            <strong>{formatConvertedPrice(savedAlert.targetPriceRub, 'RUB', locale)}</strong>
+            {currency !== 'RUB' ? ` (${formatPrice(savedAlert.targetPriceRub, 'RUB', locale)})` : ''}. @{botUsername}{' '}
             {dict.widgetSavedBotNote}
           </div>
           <Link
@@ -133,7 +136,7 @@ export default function PriceAlertWidget({
           {bestPriceRub ? (
             <span className="alert-widget__meta">
               {' '}
-              · {dict.widgetNowFrom} {formatPrice(bestPriceRub, 'RUB', locale)}
+              · {dict.widgetNowFrom} {formatConvertedPrice(bestPriceRub, 'RUB', locale)}
             </span>
           ) : null}
         </div>

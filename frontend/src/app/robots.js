@@ -18,6 +18,7 @@ export default function robots() {
           '/contacts',
           '/en',
           '/en/',
+          '/og',
         ],
         disallow: ['/go/', '/search', '/api/', '/alerts', '/en/search', '/en/alerts'],
       },

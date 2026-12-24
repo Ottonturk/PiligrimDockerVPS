@@ -20,6 +20,7 @@ export const DICTIONARIES = {
       mainNavLabel: 'Основная навигация',
       mobileNavLabel: 'Мобильная навигация',
       langSwitchLabel: 'Выбор языка',
+      currencySwitchLabel: 'Валюта',
     },
     home: {
       metaTitleSuffix: 'Поиск дешёвых авиабилетов и календарь цен',
@@ -295,6 +296,7 @@ export const DICTIONARIES = {
       mainNavLabel: 'Main navigation',
       mobileNavLabel: 'Mobile navigation',
       langSwitchLabel: 'Language switcher',
+      currencySwitchLabel: 'Currency',
     },
     home: {
       metaTitleSuffix: 'Compare Cheap Flights & Low-Fare Calendar',

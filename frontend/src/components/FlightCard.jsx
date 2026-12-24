@@ -3,13 +3,14 @@
 import { usePathname } from 'next/navigation';
 import {
   formatIsoDuration,
-  formatPrice,
   formatShortDate,
   formatTime,
   getProviderLabel,
   getStopsLabel,
 } from '../lib/formatters.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
+import AirlineLogo from './AirlineLogo.jsx';
 import { trackGoal } from '../lib/analytics.js';
 import { getLocaleFromPathname } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
@@ -19,6 +20,7 @@ export default function FlightCard({ flight, locale: localeProp }) {
   const locale = localeProp || getLocaleFromPathname(pathname);
   const dict = getDictionary(locale).flightCard;
   const { isTma, openPartnerLink } = useTelegram();
+  const { formatConvertedPrice } = useCurrency();
   const itineraries = flight.itineraries || [];
   const offers = flight.offers || [];
 
@@ -34,8 +36,16 @@ export default function FlightCard({ flight, locale: localeProp }) {
           return (
             <div className="flight-leg" key={`${flight.flightHash}-leg-${idx}`}>
               <div className="flight-leg__top">
-                <span>
-                  <strong>{firstSeg.carrierName || firstSeg.carrierCode}</strong> · {firstSeg.flightNumber}
+                <span className="carrier-inline">
+                  <AirlineLogo
+                    code={firstSeg.carrierCode}
+                    name={firstSeg.carrierName || firstSeg.carrierCode}
+                    size={26}
+                  />
+                  <span>
+                    <strong>{firstSeg.carrierName || firstSeg.carrierCode}</strong> ·{' '}
+                    {firstSeg.flightNumber}
+                  </span>
                 </span>
                 <span>{formatShortDate(firstSeg.departureAt, locale)}</span>
               </div>
@@ -83,7 +93,7 @@ export default function FlightCard({ flight, locale: localeProp }) {
           return (
             <div className="offer-row" key={offer.offerId}>
               <div className="offer-price">
-                {formatPrice(offer.priceOriginal, offer.currency, locale)}
+                {formatConvertedPrice(offer.priceOriginal, offer.currency, locale)}
               </div>
 
               <div className="offer-meta">

@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { formatMonthTitle, formatPrice, formatShortDate, getStopsLabel } from '../lib/formatters.js';
+import { formatMonthTitle, formatShortDate, getStopsLabel } from '../lib/formatters.js';
 import { buildPriceChartBars } from '../lib/uxHelpers.js';
 import { useTelegram } from './TelegramProvider.jsx';
+import { useCurrency } from './CurrencyProvider.jsx';
+import AirlineLogo from './AirlineLogo.jsx';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 
@@ -42,6 +44,7 @@ export default function PriceCalendarGrid({
   const dict = getDictionary(locale).calendar;
 
   const { isTma, openPartnerLink } = useTelegram();
+  const { formatConvertedPrice } = useCurrency();
   const [calendar, setCalendar] = useState(initialCalendar);
   const [selectedMonth, setSelectedMonth] = useState(initialCalendar?.month || initialMonth);
   const [directOnly, setDirectOnly] = useState(false);
@@ -134,7 +137,7 @@ export default function PriceCalendarGrid({
               <div className="stat-box__label">{dict.statMin}</div>
               <div className="stat-box__value">
                 {calendar.stats?.minPrice
-                  ? formatPrice(calendar.stats.minPrice, calendar.currency, locale)
+                  ? formatConvertedPrice(calendar.stats.minPrice, calendar.currency, locale)
                   : '—'}
               </div>
             </div>
@@ -142,7 +145,7 @@ export default function PriceCalendarGrid({
               <div className="stat-box__label">{dict.statAvg}</div>
               <div className="stat-box__value">
                 {calendar.stats?.avgPrice
-                  ? formatPrice(calendar.stats.avgPrice, calendar.currency, locale)
+                  ? formatConvertedPrice(calendar.stats.avgPrice, calendar.currency, locale)
                   : '—'}
               </div>
             </div>
@@ -150,7 +153,7 @@ export default function PriceCalendarGrid({
               <div className="stat-box__label">{dict.statDirect}</div>
               <div className="stat-box__value">
                 {calendar.stats?.directMinPrice
-                  ? formatPrice(calendar.stats.directMinPrice, calendar.currency, locale)
+                  ? formatConvertedPrice(calendar.stats.directMinPrice, calendar.currency, locale)
                   : '—'}
               </div>
             </div>
@@ -169,7 +172,9 @@ export default function PriceCalendarGrid({
                     <span className="price-chart__hint">
                       {' '}
                       · {formatShortDate(activeHintBar.date, locale)}:{' '}
-                      <strong>{formatPrice(activeHintBar.price, activeHintBar.currency, locale)}</strong>
+                      <strong>
+                        {formatConvertedPrice(activeHintBar.price, activeHintBar.currency, locale)}
+                      </strong>
                       {activeHintBar.airline ? ` (${activeHintBar.airline})` : ''}
                     </span>
                   )}
@@ -188,7 +193,7 @@ export default function PriceCalendarGrid({
                 <div className="price-chart__bars" role="list" aria-label={dict.chartTitle}>
                   {chartBars.map((bar) => {
                     const searchHref = `${searchBase}?origin=${origin}&destination=${destination}&departureDate=${bar.date}&adults=1`;
-                    const titleText = `${formatShortDate(bar.date, locale)} — ${formatPrice(bar.price, bar.currency, locale)}${bar.airline ? ` (${bar.airline})` : ''}, ${getStopsLabel(bar.transfers, locale)}`;
+                    const titleText = `${formatShortDate(bar.date, locale)} — ${formatConvertedPrice(bar.price, bar.currency, locale)}${bar.airline ? ` (${bar.airline})` : ''}, ${getStopsLabel(bar.transfers, locale)}`;
                     return (
                       <Link
                         key={bar.date}
@@ -225,10 +230,17 @@ export default function PriceCalendarGrid({
                   <Link href={searchHref} style={{ color: 'inherit', textDecoration: 'none' }}>
                     <div className="calendar-day__date">{formatShortDate(day.date, locale)}</div>
                     <div className="calendar-day__price">
-                      {formatPrice(day.price, day.currency, locale)}
+                      {formatConvertedPrice(day.price, day.currency, locale)}
                     </div>
-                    <div className="calendar-day__meta">
-                      {day.airlineName || day.airline} · {getStopsLabel(day.transfers, locale)}
+                    <div className="calendar-day__meta carrier-inline">
+                      <AirlineLogo
+                        code={day.airline}
+                        name={day.airlineName || day.airline}
+                        size={18}
+                      />
+                      <span>
+                        {day.airlineName || day.airline} · {getStopsLabel(day.transfers, locale)}
+                      </span>
                     </div>
                   </Link>
 
