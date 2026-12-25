@@ -5,6 +5,7 @@ import { redis } from '../db/redis.js';
 import { aggregateFlightSearch } from './searchAggregator.js';
 import { getLiveFxRates } from './currencyService.js';
 import { rankFlights } from './rankingService.js';
+import { getUserLanguage } from './userPrefsService.js';
 
 const MAX_ALERTS_PER_USER = 10;
 const NOTIFY_COOLDOWN_HOURS = 12;
@@ -163,27 +164,40 @@ async function getDueAlerts(limit = 25) {
 
   if (pool) {
     const { rows } = await pool.query(
-      `SELECT id, telegram_id, origin, destination, departure_date, target_price_rub,
-              last_price_rub, is_active, last_checked_at, last_notified_at, created_at
-       FROM price_alerts
-       WHERE is_active = TRUE
-         AND departure_date >= CURRENT_DATE
-         AND (last_notified_at IS NULL OR last_notified_at < NOW() - INTERVAL '12 hours')
-       ORDER BY last_checked_at ASC NULLS FIRST, id ASC
+      `SELECT pa.id, pa.telegram_id, pa.origin, pa.destination, pa.departure_date,
+              pa.target_price_rub, pa.last_price_rub, pa.is_active,
+              pa.last_checked_at, pa.last_notified_at, pa.created_at,
+              COALESCE(u.language, 'ru') AS user_language
+       FROM price_alerts pa
+       LEFT JOIN users u ON u.telegram_id = pa.telegram_id
+       WHERE pa.is_active = TRUE
+         AND pa.departure_date >= CURRENT_DATE
+         AND (pa.last_notified_at IS NULL OR pa.last_notified_at < NOW() - INTERVAL '12 hours')
+       ORDER BY pa.last_checked_at ASC NULLS FIRST, pa.id ASC
        LIMIT $1`,
       [limit]
     );
-    return rows.map(normalizeRow);
+    return rows.map((row) => ({
+      ...normalizeRow(row),
+      language: row.user_language === 'en' ? 'en' : 'ru',
+    }));
   }
 
   const now = Date.now();
-  return Array.from(memoryAlerts.values())
+  const due = Array.from(memoryAlerts.values())
     .filter((a) => {
       if (!a.isActive || a.departureDate < today) return false;
       if (!a.lastNotifiedAt) return true;
       return now - new Date(a.lastNotifiedAt).getTime() >= cooldownMs;
     })
     .slice(0, limit);
+
+  return Promise.all(
+    due.map(async (item) => ({
+      ...item,
+      language: (await getUserLanguage(item.telegramId)) || 'ru',
+    }))
+  );
 }
 
 async function markAlertChecked(alertId, lastPriceRub, notified) {
@@ -308,6 +322,7 @@ export async function checkDueAlerts({ limit = 25 } = {}) {
         triggered.push({
           alertId: alert.id,
           telegramId: alert.telegramId,
+          language: alert.language === 'en' ? 'en' : 'ru',
           origin: alert.origin,
           destination: alert.destination,
           departureDate: alert.departureDate,

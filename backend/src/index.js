@@ -10,6 +10,7 @@ import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
 import alertsRoutes from './routes/alerts.routes.js';
 import ratesRoutes from './routes/rates.routes.js';
+import usersRoutes from './routes/users.routes.js';
 import goRoutes from './routes/go.routes.js';
 
 const app = express();
@@ -82,6 +83,7 @@ app.use('/api/v1/calendar', calendarRoutes);
 app.use('/api/v1/locations', locationsRoutes);
 app.use('/api/v1/alerts', alertsRoutes);
 app.use('/api/v1/rates', ratesRoutes);
+app.use('/api/v1/users', usersRoutes);
 app.use('/go', goRoutes);
 
 await initDb();

@@ -7,7 +7,7 @@ function getInternalToken() {
 async function parseJsonResponse(res) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Ошибка сервера (${res.status})`);
+    const err = new Error(data.error || `Server error (${res.status})`);
     err.status = res.status;
     throw err;
   }
@@ -31,7 +31,7 @@ export async function resolveLocationIata(rawToken) {
   const cleaned = String(rawToken || '').trim();
   if (!cleaned) return null;
   if (/^[A-Za-z]{3}$/.test(cleaned)) {
-    return { code: cleaned.toUpperCase(), nameRu: cleaned.toUpperCase() };
+    return { code: cleaned.toUpperCase(), nameRu: cleaned.toUpperCase(), nameEn: cleaned.toUpperCase() };
   }
 
   const res = await fetch(`${BACKEND_URL}/api/v1/locations?q=${encodeURIComponent(cleaned)}&limit=1`, {
@@ -40,7 +40,7 @@ export async function resolveLocationIata(rawToken) {
   if (!res.ok) return null;
   const data = await res.json().catch(() => ({}));
   const first = data?.items?.[0];
-  return first ? { code: first.code, nameRu: first.nameRu } : null;
+  return first ? { code: first.code, nameRu: first.nameRu, nameEn: first.nameEn || first.nameRu } : null;
 }
 
 export async function listAlerts(userId) {
@@ -95,6 +95,37 @@ export async function checkDueAlerts(limit = 25) {
     signal: AbortSignal.timeout(25000),
   });
   return parseJsonResponse(res);
+}
+
+export async function getUserLanguage(userId) {
+  const res = await fetch(`${BACKEND_URL}/api/v1/users/language`, {
+    headers: {
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return data?.language || null;
+}
+
+export async function setUserLanguage(userId, language, username = null) {
+  const res = await fetch(`${BACKEND_URL}/api/v1/users/language`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    body: JSON.stringify({ language, username }),
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return data?.language || null;
 }
 
 export async function getHealth(userId) {

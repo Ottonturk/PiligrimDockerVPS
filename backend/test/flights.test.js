@@ -645,6 +645,35 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.ok(ratesData.ratesToRub.USD > 0);
     assert.ok(ratesData.ratesToRub.EUR > 0);
     assert.ok(ratesData.ratesToRub.GBP > 0);
+
+    // Internal bot user language persistence (protected by X-Internal-Token)
+    const unauthLangRes = await fetch(`${baseUrl}/api/v1/users/language`, {
+      headers: { 'X-Telegram-User-Id': '777001' },
+    });
+    assert.equal(unauthLangRes.status, 403);
+
+    const setLangRes = await fetch(`${baseUrl}/api/v1/users/language`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-User-Id': '777001',
+        'X-Internal-Service': 'bot',
+        'X-Internal-Token': testBotToken,
+      },
+      body: JSON.stringify({ language: 'en', username: 'tma_user' }),
+    });
+    assert.equal(setLangRes.status, 200);
+    assert.equal((await setLangRes.json()).language, 'en');
+
+    const getLangRes = await fetch(`${baseUrl}/api/v1/users/language`, {
+      headers: {
+        'X-Telegram-User-Id': '777001',
+        'X-Internal-Service': 'bot',
+        'X-Internal-Token': testBotToken,
+      },
+    });
+    assert.equal(getLangRes.status, 200);
+    assert.equal((await getLangRes.json()).language, 'en');
   } finally {
     proc.kill('SIGTERM');
   }
