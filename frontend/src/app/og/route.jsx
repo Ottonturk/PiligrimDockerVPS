@@ -58,32 +58,31 @@ async function loadOgFonts() {
 function getCategoryTheme(category) {
   if (category === 'exotic') {
     return {
-      bg: 'linear-gradient(135deg, #072f3b 0%, #0d5c63 52%, #138a72 100%)',
-      orb: 'rgba(45, 212, 191, 0.22)',
-      pillBg: 'rgba(16, 185, 129, 0.22)',
-      pillBorder: 'rgba(110, 231, 183, 0.45)',
-      pillText: '#d1fae5',
-      accent: '#34d399',
+      bg: 'linear-gradient(135deg, #102b2a 0%, #174c45 55%, #226b4b 100%)',
+      orb: 'rgba(201, 59, 50, 0.28)',
+      pillBg: 'rgba(255, 253, 249, 0.14)',
+      pillBorder: 'rgba(255, 253, 249, 0.36)',
+      pillText: '#fffdf9',
+      accent: '#86efac',
     };
   }
   if (category === 'asia') {
-    // Лёгкий акцент в духе японской эстетики (индиго + киноварь) — органично для будущего редизайна
     return {
-      bg: 'linear-gradient(135deg, #161b33 0%, #1e2d5a 55%, #3b1d38 100%)',
-      orb: 'rgba(239, 68, 68, 0.24)',
-      pillBg: 'rgba(244, 63, 94, 0.2)',
-      pillBorder: 'rgba(253, 164, 175, 0.45)',
-      pillText: '#ffe4e6',
-      accent: '#fb7185',
+      bg: 'linear-gradient(135deg, #131930 0%, #2a1f3d 55%, #5c232d 100%)',
+      orb: 'rgba(201, 59, 50, 0.42)',
+      pillBg: 'rgba(201, 59, 50, 0.26)',
+      pillBorder: 'rgba(253, 164, 175, 0.5)',
+      pillText: '#fffdf9',
+      accent: '#fca5a5',
     };
   }
   return {
-    bg: 'linear-gradient(135deg, #07223d 0%, #0b3b66 52%, #0f5da8 100%)',
-    orb: 'rgba(56, 189, 248, 0.22)',
-    pillBg: 'rgba(56, 189, 248, 0.18)',
-    pillBorder: 'rgba(125, 211, 252, 0.4)',
-    pillText: '#e0f2fe',
-    accent: '#38bdf8',
+    bg: 'linear-gradient(135deg, #101d32 0%, #193052 55%, #244068 100%)',
+    orb: 'rgba(201, 59, 50, 0.34)',
+    pillBg: 'rgba(255, 253, 249, 0.14)',
+    pillBorder: 'rgba(255, 253, 249, 0.35)',
+    pillText: '#fffdf9',
+    accent: '#f5d0a9',
   };
 }
 
@@ -194,8 +193,8 @@ export async function GET(request) {
                 width: '54px',
                 height: '54px',
                 borderRadius: '14px',
-                background: 'rgba(255, 255, 255, 0.16)',
-                border: '1px solid rgba(255, 255, 255, 0.26)',
+                background: 'linear-gradient(135deg, #c93b32 0%, #a62a23 100%)',
+                border: '2px solid rgba(255, 253, 249, 0.35)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

@@ -47,6 +47,7 @@ import {
   CONSENT_NECESSARY,
   normalizeConsentValue,
 } from '../src/lib/consent.js';
+import { getRouteArtworkUrl, getRouteVisualVariant } from '../src/lib/artwork.js';
 import {
   buildAlertBotDeepLink,
   buildAlertsCabinetBotLink,
@@ -406,4 +407,10 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
   assert.equal(normalizeConsentValue('NECESSARY'), CONSENT_NECESSARY);
   assert.equal(normalizeConsentValue('unknown'), null);
   assert.equal(normalizeConsentValue(''), null);
+
+  // Japanese editorial theme artwork resolver
+  assert.equal(getRouteVisualVariant('asia'), 'asia');
+  assert.equal(getRouteVisualVariant('exotic'), 'exotic');
+  assert.equal(getRouteVisualVariant('unknown'), 'popular');
+  assert.equal(getRouteArtworkUrl('mow-tyo', 'asia'), null);
 });

@@ -25,6 +25,7 @@ import {
 } from '../../lib/formatters.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
+import { getRouteArtworkUrl, getRouteVisualVariant } from '../../lib/artwork.js';
 
 export function buildRouteHubMetadata(slug, locale = 'ru') {
   const route = getLocalizedRouteBySlug(slug, locale);
@@ -109,6 +110,12 @@ export default async function RouteHubView({ slug, locale = 'ru' }) {
   );
 
   const searchBase = localizePath('/search', locale);
+  const routeHeroArt = getRouteArtworkUrl(route.slug, route.category);
+  const routeHeroStyle = routeHeroArt
+    ? {
+        backgroundImage: `linear-gradient(135deg, rgba(16, 29, 50, 0.88) 0%, rgba(25, 48, 82, 0.72) 60%, rgba(36, 64, 104, 0.65) 100%), url(${routeHeroArt})`,
+      }
+    : undefined;
 
   return (
     <>
@@ -121,7 +128,7 @@ export default async function RouteHubView({ slug, locale = 'ru' }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
 
-      <section className="hero">
+      <section className={`hero${routeHeroArt ? ' hero--custom-art' : ''}`} style={routeHeroStyle}>
         <div className="container">
           <nav className="breadcrumbs" aria-label={locale === 'en' ? 'Breadcrumb' : 'Хлебные крошки'}>
             <Link href={localizePath('/', locale)}>{dict.crumbHome}</Link>
@@ -293,26 +300,41 @@ export default async function RouteHubView({ slug, locale = 'ru' }) {
             <Link href={localizePath('/flights', locale)}>{dict.allRoutesLink}</Link>
           </div>
           <div className="grid-12">
-            {otherRoutes.map((item) => (
-              <div key={item.slug} className="col-12 col-sm-6 col-lg-3">
-                <Link
-                  href={localizePath(`/flights/${item.slug}`, locale)}
-                  className="card card--hover route-card"
-                >
-                  <div>
-                    <span className="badge badge--blue" style={{ marginBottom: '6px' }}>
-                      {item.origin} → {item.destination}
-                    </span>
-                    <h3 className="route-card__title">
-                      {item.originName} — {item.destinationName}
-                    </h3>
-                  </div>
-                  <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                    {item.avgDuration}
-                  </span>
-                </Link>
-              </div>
-            ))}
+            {otherRoutes.map((item) => {
+              const variant = getRouteVisualVariant(item.category);
+              const artUrl = getRouteArtworkUrl(item.slug, item.category);
+              const bannerStyle = artUrl
+                ? {
+                    backgroundImage: `linear-gradient(180deg, rgba(16, 29, 50, 0.25) 0%, rgba(16, 29, 50, 0.72) 100%), url(${artUrl})`,
+                  }
+                : undefined;
+              return (
+                <div key={item.slug} className="col-12 col-sm-6 col-lg-3">
+                  <Link
+                    href={localizePath(`/flights/${item.slug}`, locale)}
+                    className="card card--hover route-card"
+                  >
+                    <div
+                      className={`route-card__banner route-card__banner--${variant}`}
+                      style={bannerStyle}
+                    >
+                      <span className="badge">
+                        {item.origin} → {item.destination}
+                      </span>
+                      <span className="route-card__banner-tag">{item.country}</span>
+                    </div>
+                    <div className="route-card__body">
+                      <h3 className="route-card__title">
+                        {item.originName} — {item.destinationName}
+                      </h3>
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                        {item.avgDuration}
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -1,27 +1,30 @@
 /* ==========================================================================
-   Piligrim Flights — Responsive Design System (Bootstrap-inspired 12-col Grid)
-   + Telegram Mini App (TMA) adaptive theme layer
+   Piligrim Flights — Japanese Editorial Travel System (Washi & Aizome)
+   12-col Responsive Grid + Telegram Mini App (TMA) adaptive theme layer
    ========================================================================== */
 
 :root {
-  --bg-page: #f4f7fb;
-  --bg-surface: #ffffff;
-  --bg-subtle: #edf3fa;
-  --text-primary: #10243e;
-  --text-secondary: #52667f;
-  --text-muted: #7689a0;
-  --border-color: #dce5f0;
-  --brand-dark: #0b3b66;
-  --brand-primary: #1d6fe2;
-  --brand-primary-hover: #1559ba;
-  --accent-green: #0f8a54;
-  --accent-green-bg: #e7f7ef;
-  --accent-amber: #9c5b00;
-  --accent-amber-bg: #fff5e1;
-  --accent-red: #c4314b;
-  --accent-red-bg: #fdecef;
-  --shadow-sm: 0 2px 8px rgba(11, 59, 102, 0.06);
-  --shadow-md: 0 8px 24px rgba(11, 59, 102, 0.1);
+  --bg-page: #f6f2ea;
+  --bg-surface: #fffdf9;
+  --bg-subtle: #eee7da;
+  --text-primary: #18202c;
+  --text-secondary: #4c5767;
+  --text-muted: #76808f;
+  --border-color: #dfd6c6;
+  --brand-dark: #13223a;
+  --brand-primary: #1e3a5f;
+  --brand-primary-hover: #142945;
+  --accent-vermilion: #c93b32;
+  --accent-vermilion-hover: #ab2e26;
+  --accent-vermilion-bg: #fcebe8;
+  --accent-green: #226b4b;
+  --accent-green-bg: #e7f4ed;
+  --accent-amber: #a36818;
+  --accent-amber-bg: #fbf2e1;
+  --accent-red: #b92b27;
+  --accent-red-bg: #fcebe8;
+  --shadow-sm: 0 2px 10px rgba(19, 34, 58, 0.05);
+  --shadow-md: 0 10px 28px rgba(19, 34, 58, 0.11);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
@@ -30,21 +33,21 @@
 
 /* Telegram Mini App theme adaptation */
 html.is-tma {
-  --bg-page: var(--tg-theme-secondary-bg-color, #f4f7fb);
-  --bg-surface: var(--tg-theme-bg-color, #ffffff);
-  --text-primary: var(--tg-theme-text-color, #10243e);
-  --text-secondary: var(--tg-theme-hint-color, #52667f);
-  --brand-primary: var(--tg-theme-button-color, #1d6fe2);
+  --bg-page: var(--tg-theme-secondary-bg-color, #f6f2ea);
+  --bg-surface: var(--tg-theme-bg-color, #fffdf9);
+  --text-primary: var(--tg-theme-text-color, #18202c);
+  --text-secondary: var(--tg-theme-hint-color, #4c5767);
+  --brand-primary: var(--tg-theme-button-color, #1e3a5f);
 }
 
 html.is-tma[data-theme='dark'] {
-  --bg-page: var(--tg-theme-secondary-bg-color, #131c27);
-  --bg-surface: var(--tg-theme-bg-color, #1b2634);
-  --bg-subtle: #243345;
-  --text-primary: var(--tg-theme-text-color, #f0f5fa);
-  --text-secondary: var(--tg-theme-hint-color, #9cb0c7);
-  --text-muted: #7e94ad;
-  --border-color: #2d3e53;
+  --bg-page: var(--tg-theme-secondary-bg-color, #111827);
+  --bg-surface: var(--tg-theme-bg-color, #182234);
+  --bg-subtle: #223047;
+  --text-primary: var(--tg-theme-text-color, #f3efe6);
+  --text-secondary: var(--tg-theme-hint-color, #9fb0c7);
+  --text-muted: #7f91aa;
+  --border-color: #2b3b54;
 }
 
 *,
@@ -180,9 +183,10 @@ a:hover {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--brand-dark), var(--brand-primary));
-  color: #ffffff;
-  font-size: 18px;
+  background: linear-gradient(135deg, var(--accent-vermilion), #a62a23);
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 249, 0.34), 0 2px 6px rgba(201, 59, 50, 0.28);
+  color: #fffdf9;
+  font-size: 17px;
   flex-shrink: 0;
 }
 
@@ -453,9 +457,35 @@ a:hover {
    ========================================================================== */
 
 .hero {
-  background: linear-gradient(135deg, #0b3b66 0%, #145799 58%, #1d6fe2 100%);
-  color: #ffffff;
-  padding: 28px 0 36px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 86% 24%, rgba(201, 59, 50, 0.24) 0%, rgba(201, 59, 50, 0) 42%),
+    linear-gradient(135deg, #101d32 0%, #193052 56%, #244068 100%);
+  color: #fffdf9;
+  padding: 30px 0 38px;
+  border-bottom: 2px solid rgba(201, 59, 50, 0.45);
+}
+
+/* Традиционный геометрический узор волн Сэйгайха (100% процедурный SVG) */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40'%3E%3Cg fill='none' stroke='%23fffdf9' stroke-width='1.1'%3E%3Cpath d='M0 40a20 20 0 0 1 40 0M40 40a20 20 0 0 1 40 0M20 40a20 20 0 0 1 40 0'/%3E%3Cpath d='M0 40a12 12 0 0 1 24 0M40 40a12 12 0 0 1 24 0M-20 40a20 20 0 0 1 40 0'/%3E%3Cpath d='M-20 20a20 20 0 0 1 40 0M20 20a20 20 0 0 1 40 0M60 20a20 20 0 0 1 40 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 80px 40px;
+}
+
+.hero--custom-art {
+  background-size: cover;
+  background-position: center;
+}
+
+.hero > .container {
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 768px) {
@@ -512,9 +542,24 @@ html.is-tma .hero {
 }
 
 .section__title {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   font-size: clamp(20px, 2.5vw, 26px);
   font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.section__header .section__title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--accent-vermilion);
+  flex-shrink: 0;
 }
 
 .section__subtitle {
@@ -540,9 +585,9 @@ html.is-tma .hero {
 }
 
 .card--hover:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-md);
-  border-color: #b7cde6;
+  border-color: #c7bca7;
 }
 
 .btn {
@@ -581,7 +626,16 @@ html.is-tma .hero {
 }
 
 .btn--secondary:hover {
-  background: #e1ebf7;
+  background: #e3daca;
+}
+
+.search-form .btn--primary {
+  background: var(--accent-vermilion);
+  box-shadow: 0 3px 10px rgba(201, 59, 50, 0.25);
+}
+
+.search-form .btn--primary:hover {
+  background: var(--accent-vermilion-hover);
 }
 
 .btn--sm {
@@ -1752,6 +1806,74 @@ html.is-tma .hero {
   height: 100%;
   color: var(--text-primary);
   text-decoration: none;
+  overflow: hidden;
+  padding: 0;
+}
+
+.route-card__banner {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  padding: 10px 14px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+
+.route-card__banner::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: -12px;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.12);
+  pointer-events: none;
+}
+
+.route-card__banner--popular {
+  background: linear-gradient(135deg, #13223a 0%, #24456e 100%);
+}
+
+.route-card__banner--exotic {
+  background: linear-gradient(135deg, #133b39 0%, #226b4b 100%);
+}
+
+.route-card__banner--asia {
+  background: linear-gradient(135deg, #1c2240 0%, #4b2333 65%, #7e2b2b 100%);
+}
+
+.route-card__banner--asia::after {
+  background: rgba(201, 59, 50, 0.45);
+}
+
+.route-card__banner .badge {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 253, 249, 0.92);
+  color: var(--brand-dark);
+}
+
+.route-card__banner-tag {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 253, 249, 0.88);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.route-card__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1 1 auto;
+  padding: 14px 16px 16px;
 }
 
 .route-card:hover {
@@ -1839,7 +1961,7 @@ html.is-tma .hero {
 
 /* Skeleton Loader */
 .skeleton {
-  background: linear-gradient(90deg, #e9eff7 25%, #f5f8fc 50%, #e9eff7 75%);
+  background: linear-gradient(90deg, #ece5d8 25%, #f7f3eb 50%, #ece5d8 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite;
   border-radius: var(--radius-sm);
@@ -1856,18 +1978,19 @@ html.is-tma .hero {
    ========================================================================== */
 
 .site-footer {
-  background: #0d233b;
-  color: #dce7f5;
+  background: #101d32;
+  color: #e6dfd2;
   padding: 40px 0 24px;
   margin-top: 32px;
+  border-top: 2px solid rgba(201, 59, 50, 0.45);
 }
 
 .site-footer a {
-  color: #c9ddf5;
+  color: #dcd3c2;
 }
 
 .site-footer a:hover {
-  color: #ffffff;
+  color: #fffdf9;
 }
 
 .brand--footer {
