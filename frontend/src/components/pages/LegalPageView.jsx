@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { SITE_CONFIG } from '../../lib/formatters.js';
 import { buildOgImageUrl, getRuntimeSeoConfig } from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
+import AnalyticsConsentControls from '../AnalyticsConsentControls.jsx';
 
 const LEGAL_META = {
   about: {
@@ -29,19 +30,30 @@ const LEGAL_META = {
   privacy: {
     path: '/privacy',
     ru: {
-      title: 'Политика конфиденциальности',
-      description: `Политика обработки и защиты данных пользователей сервиса ${SITE_CONFIG.brandName}.`,
+      title: 'Политика обработки персональных данных (152-ФЗ)',
+      description: `Политика обработки и защиты персональных данных пользователей сервиса ${SITE_CONFIG.brandName} в соответствии с 152-ФЗ.`,
     },
     en: {
       title: 'Privacy Policy',
       description: `How ${SITE_CONFIG.brandName} handles technical data and protects user privacy across the website and Telegram Mini App.`,
     },
   },
+  analytics: {
+    path: '/analytics',
+    ru: {
+      title: 'Сбор аналитической информации и файлы cookie',
+      description: `Информация о файлах cookie, локальном хранилище браузера и веб-аналитике Яндекс Метрики на сайте ${SITE_CONFIG.brandName} в соответствии с законодательством РФ (152-ФЗ).`,
+    },
+    en: {
+      title: 'Analytics & Cookie Policy',
+      description: `Details of browser storage, cookies, and optional Yandex Metrika analytics used on ${SITE_CONFIG.brandName}, plus controls to manage your consent.`,
+    },
+  },
   terms: {
     path: '/terms',
     ru: {
       title: 'Пользовательское соглашение',
-      description: `Условия использования метапоисковика авиабилетов ${SITE_CONFIG.brandName}.`,
+      description: `Условия использования метапоисковика авиабилетов ${SITE_CONFIG.brandName} и правила ранжирования выдачи.`,
     },
     en: {
       title: 'Terms of Use',
@@ -82,6 +94,7 @@ export function buildLegalMetadata(pageKey, locale = 'ru') {
 
 export default function LegalPageView({ pageKey, locale = 'ru' }) {
   const isEn = locale === 'en';
+  const seo = getRuntimeSeoConfig();
 
   if (pageKey === 'about') {
     return (
@@ -196,7 +209,8 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                 <h1>Contact &amp; Enquiries</h1>
                 <p>
                   If you spot an issue with flight search, notice an inaccuracy on a destination
-                  guide, or wish to discuss a partnership, please get in touch.
+                  guide, or wish to discuss a partnership or data protection request, please get in
+                  touch.
                 </p>
 
                 <h2>How to reach us</h2>
@@ -223,8 +237,9 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
               <>
                 <h1>Контакты и обратная связь</h1>
                 <p>
-                  Если вы заметили ошибку в работе поиска, неточность на странице направления или
-                  хотите связаться по вопросам партнёрства — напишите нам.
+                  Если вы заметили ошибку в работе поиска, неточность на странице направления, хотите
+                  связаться по вопросам партнёрства или направить обращение по вопросам обработки
+                  персональных данных (152-ФЗ) — напишите нам.
                 </p>
 
                 <h2>Способы связи</h2>
@@ -234,7 +249,8 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                     <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>
                   </li>
                   <li>
-                    <strong>Время ответа:</strong> обычно в течение 1–2 рабочих дней.
+                    <strong>Время ответа:</strong> обычно в течение 1–2 рабочих дней (по обращениям
+                    субъектов персональных данных — в сроки, установленные 152-ФЗ).
                   </li>
                 </ul>
 
@@ -254,6 +270,179 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
     );
   }
 
+  if (pageKey === 'analytics') {
+    return (
+      <section className="section">
+        <div className="container">
+          <div className="card prose">
+            {isEn ? (
+              <>
+                <h1>Analytics &amp; Cookie Policy</h1>
+                <p>
+                  This page explains how <strong>{SITE_CONFIG.brandName}</strong> uses browser
+                  storage and optional web analytics, and lets you change your consent preference at
+                  any time.
+                </p>
+
+                <h2>Manage your preference</h2>
+                <AnalyticsConsentControls locale="en" />
+
+                <h2>1. Essential browser storage (always active)</h2>
+                <p>
+                  We use your browser’s <code>localStorage</code> solely to remember settings that
+                  you explicitly choose — these stay on your device and are not shared with third
+                  parties:
+                </p>
+                <ul>
+                  <li>
+                    <code>piligrim_recent_searches_v1</code> — up to 6 recent route searches so you
+                    can rerun them in one click (can be cleared directly on the home page).
+                  </li>
+                  <li>
+                    <code>piligrim_currency_v1</code> — your chosen display currency (RUB by
+                    default, or USD / EUR / GBP).
+                  </li>
+                  <li>
+                    <code>piligrim_analytics_consent_v1</code> — your analytics consent choice.
+                  </li>
+                </ul>
+
+                <h2>2. Optional web analytics (Yandex Metrika)</h2>
+                <p>
+                  Only after you click <strong>“Accept analytics”</strong>, we load{' '}
+                  <strong>Yandex Metrika</strong> (provided by YANDEX LLC, Russian Federation
+                  {seo.yandexMetrikaId ? `, counter ID ${seo.yandexMetrikaId}` : ''}). It uses
+                  analytical cookies (such as <code>_ym_uid</code>, <code>_ym_d</code>,{' '}
+                  <code>_ym_isad</code>) to measure page performance, popular destinations, search
+                  completions, and outbound partner link reliability.
+                </p>
+                <ul>
+                  <li>
+                    <strong>Session replay (Webvisor):</strong>{' '}
+                    {seo.yandexMetrikaWebvisor ? 'enabled' : 'disabled by default for speed and privacy'}.
+                  </li>
+                  <li>
+                    <strong>No advertising resale:</strong> we do not sell user profiles or pass
+                    passport/payment data to analytics services.
+                  </li>
+                </ul>
+
+                <h2>3. How to opt out</h2>
+                <p>
+                  You can switch to <strong>“Essential only”</strong> above at any time — this
+                  immediately disables Yandex Metrika on our site. You can also install the official{' '}
+                  <a
+                    href="https://yandex.ru/support/metrica/general/opt-out.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Yandex Metrika opt-out browser add-on
+                  </a>{' '}
+                  or clear cookies in your browser settings. See also our{' '}
+                  <Link href={localizePath('/privacy', 'en')}>Privacy Policy</Link>.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1>Сбор аналитической информации и файлы cookie</h1>
+                <p>
+                  Настоящее уведомление подготовлено в соответствии с требованиями Федерального
+                  закона от 27.07.2006 № 152-ФЗ «О персональных данных» (ст. 6, ст. 9, ст. 18.1) и
+                  разъясняет, какие файлы cookie, механизмы локального хранилища и средства
+                  веб-аналитики используются на сайте <strong>{SITE_CONFIG.brandName}</strong>.
+                </p>
+
+                <h2>Управление вашим согласием</h2>
+                <AnalyticsConsentControls locale="ru" />
+
+                <h2>1. Необходимое техническое хранилище браузера</h2>
+                <p>
+                  Для корректной работы интерфейса без регистрации используются записи{' '}
+                  <code>localStorage</code> в вашем браузере (хранятся локально на вашем устройстве
+                  и не передаются сторонним рекламным сетям):
+                </p>
+                <ul>
+                  <li>
+                    <code>piligrim_recent_searches_v1</code> — последние 6 поисковых маршрутов для
+                    быстрого повтора поиска (удаляются в один клик на главной странице).
+                  </li>
+                  <li>
+                    <code>piligrim_currency_v1</code> — выбранная валюта отображения цен (по
+                    умолчанию RUB; при выборе — USD / EUR / GBP).
+                  </li>
+                  <li>
+                    <code>piligrim_analytics_consent_v1</code> — сохранённый выбор пользователя по
+                    использованию аналитических cookie.
+                  </li>
+                </ul>
+
+                <h2>2. Сервис веб-аналитики «Яндекс Метрика»</h2>
+                <p>
+                  Только при наличии вашего согласия (кнопка «Принять») на сайте подключается
+                  метрическая программа <strong>Яндекс Метрика</strong> (оператор — ООО «ЯНДЕКС»,
+                  119021, г. Москва, ул. Льва Толстого, д. 16; серверы расположены на территории
+                  Российской Федерации
+                  {seo.yandexMetrikaId ? `; идентификатор счётчика: ${seo.yandexMetrikaId}` : ''}).
+                </p>
+                <ul>
+                  <li>
+                    <strong>Состав технических данных:</strong> обезличенные идентификаторы файлов
+                    cookie (<code>_ym_uid</code>, <code>_ym_d</code>, <code>_ym_isad</code> и др.),
+                    IP-адрес, сведения о типе браузера и устройства, просмотренные страницы,
+                    обезличенные события поиска и кликов по предложениям партнёров.
+                  </li>
+                  <li>
+                    <strong>Цели сбора:</strong> контроль скорости загрузки страниц, диагностика
+                    ошибок поиска, оценка востребованности направлений и сверка корректности
+                    партнёрских переходов.
+                  </li>
+                  <li>
+                    <strong>Вебвизор (запись экранов):</strong>{' '}
+                    {seo.yandexMetrikaWebvisor
+                      ? 'включён'
+                      : 'отключён по умолчанию ради скорости работы и минимизации собираемых данных'}
+                    .
+                  </li>
+                  <li>
+                    <strong>Срок хранения:</strong> в соответствии с настройками и условиями
+                    использования сервиса Яндекс Метрика (до 13 месяцев либо до удаления файлов
+                    cookie пользователем).
+                  </li>
+                </ul>
+
+                <h2>3. Как отказаться от сбора аналитики или отозвать согласие</h2>
+                <ul>
+                  <li>
+                    Нажмите <strong>«Только необходимые»</strong> в блоке выше или через кнопку
+                    «Настройки cookie» в нижней части любой страницы сайта — отправка данных в
+                    Яндекс Метрику прекратится немедленно.
+                  </li>
+                  <li>
+                    Вы также можете установить официальный{' '}
+                    <a
+                      href="https://yandex.ru/support/metrica/general/opt-out.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      блокировщик Яндекс Метрики для браузера
+                    </a>{' '}
+                    либо отключить файлы cookie в настройках вашего браузера.
+                  </li>
+                  <li>
+                    По любым вопросам, связанным с обработкой данных и отзывом согласия, обращайтесь
+                    на <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>
+                    . Полные условия приведены в{' '}
+                    <Link href="/privacy">Политике обработки персональных данных (152-ФЗ)</Link>.
+                  </li>
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (pageKey === 'privacy') {
     return (
       <section className="section">
@@ -264,7 +453,8 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                 <h1>Privacy Policy</h1>
                 <p>
                   This policy explains what technical data <strong>{SITE_CONFIG.brandName}</strong>{' '}
-                  processes when you use our website and Telegram Mini App.
+                  processes when you use our website and Telegram Mini App, and describes your
+                  rights regarding those data.
                 </p>
 
                 <h2>1. Information we do not collect</h2>
@@ -282,12 +472,18 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                     retrieve and cache fare results.
                   </li>
                   <li>
-                    An anonymised IP hash or your Telegram user ID (when using our Telegram bot or
-                    Mini App) for rate limiting, price drop alerts, and affiliate click attribution.
+                    An anonymised IP hash for anti-abuse rate limiting, and your Telegram user ID /
+                    username solely when you actively interact with our Telegram bot or Mini App to
+                    manage price drop alerts.
                   </li>
                   <li>
                     Aggregated outbound click telemetry (route, partner source, timestamp) to verify
                     the reliability of our partner integrations.
+                  </li>
+                  <li>
+                    Optional web analytics cookies (Yandex Metrika), loaded strictly after your
+                    explicit consent — see our{' '}
+                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>.
                   </li>
                 </ul>
 
@@ -298,57 +494,93 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                   preferences.
                 </p>
 
-                <h2>4. Data protection enquiries</h2>
+                <h2>4. Your rights &amp; data deletion enquiries</h2>
                 <p>
-                  For any questions regarding data handling or deletion requests, please email us at{' '}
-                  <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>.
+                  You may delete your price alerts directly in the Telegram bot / Mini App, withdraw
+                  analytics consent at any time on our{' '}
+                  <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>{' '}
+                  page, or email us at{' '}
+                  <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a> for
+                  access or deletion requests.
                 </p>
               </>
             ) : (
               <>
-                <h1>Политика конфиденциальности</h1>
+                <h1>Политика обработки персональных данных (152-ФЗ)</h1>
                 <p>
-                  Настоящая политика объясняет, какие технические данные обрабатывает сервис{' '}
-                  <strong>{SITE_CONFIG.brandName}</strong> при использовании веб-сайта и Telegram
-                  Mini App.
+                  Настоящая Политика разработана в соответствии с Федеральным законом от 27.07.2006
+                  № 152-ФЗ «О персональных данных» (в т.ч. ст. 18.1) и определяет порядок обработки
+                  и защиты данных пользователей веб-сайта <strong>{SITE_CONFIG.brandName}</strong> и
+                  связанного с ним Telegram-бота / Mini App.
                 </p>
 
                 <h2>1. Какие данные мы не собираем</h2>
                 <p>
-                  Мы не продаём билеты напрямую, поэтому <strong>не собираем и не храним</strong>{' '}
-                  ваши паспортные данные, номера банковских карт, CVC-коды или платёжные реквизиты.
-                  Ввод персональных и платёжных данных происходит исключительно на стороне
-                  выбранного вами партнёра.
+                  Мы не продаём билеты напрямую и не требуем регистрации на веб-сайте, поэтому{' '}
+                  <strong>не собираем и не храним</strong> ваши ФИО, паспортные данные, номера
+                  банковских карт, CVC-коды или платёжные реквизиты. Ввод персональных и платёжных
+                  данных происходит исключительно на стороне выбранного вами официального партнёра.
                 </p>
 
-                <h2>2. Какие технические данные обрабатываются</h2>
+                <h2>2. Состав обрабатываемых данных и цели обработки</h2>
                 <ul>
                   <li>
-                    Параметры поисковых запросов (маршрут, даты, фильтры) — для формирования выдачи
-                    и кэширования результатов.
+                    <strong>Параметры поисковых запросов</strong> (маршрут, даты, фильтры) — для
+                    формирования выдачи и краткосрочного кэширования результатов поиска.
                   </li>
                   <li>
-                    Обезличенный хэш IP-адреса или Telegram ID (при использовании Telegram Mini App
-                    / бота) — для защиты от злоупотреблений (rate limiting) и учёта переходов по
-                    партнёрским ссылкам.
+                    <strong>Обезличенный хэш IP-адреса</strong> — исключительно для защиты API от
+                    автоматического парсинга и перегрузки (rate limiting).
                   </li>
                   <li>
-                    Статистика кликов по выбранным предложениям (маршрут, провайдер, время перехода)
-                    для сверки корректности работы партнёрских интеграций.
+                    <strong>Идентификатор Telegram (Telegram ID) и имя пользователя</strong> —
+                    обрабатываются только при добровольном использовании вами Telegram-бота или Mini
+                    App для создания и отправки уведомлений о снижении цен на выбранные маршруты.
+                  </li>
+                  <li>
+                    <strong>Обезличенная статистика переходов</strong> (маршрут, партнёр, дата) —
+                    для сверки корректности работы партнёрских ссылок.
+                  </li>
+                  <li>
+                    <strong>Файлы cookie и веб-аналитика (Яндекс Метрика)</strong> — подключаются
+                    только с вашего согласия; подробный состав данных и управление согласием
+                    доступны на странице{' '}
+                    <Link href="/analytics">Сбор аналитической информации и файлы cookie</Link>.
                   </li>
                 </ul>
 
-                <h2>3. Переход на сайты партнёров</h2>
+                <h2>3. Правовые основания и сроки хранения</h2>
+                <p>
+                  Обработка осуществляется на основании согласия пользователя (ст. 6, ст. 9 152-ФЗ),
+                  а также для исполнения функционала запрошенного пользователем сервиса (подписки на
+                  уведомления о ценах). Данные подписок хранятся до момента их удаления
+                  пользователем в боте/Mini App либо до истечения даты вылета; технические логи
+                  кэша и лимитов автоматически очищаются по истечении TTL (от 15 минут до 24 часов).
+                </p>
+
+                <h2>4. Переход на сайты партнёров</h2>
                 <p>
                   При переходе по кнопке «Перейти к покупке» вы попадаете на внешний ресурс
                   партнёра, где действует его собственная политика конфиденциальности и файлы cookie.
                 </p>
 
-                <h2>4. Обратная связь по вопросам данных</h2>
+                <h2>5. Права субъекта персональных данных и отзыв согласия</h2>
                 <p>
-                  По любым вопросам, связанным с обработкой данных, напишите нам на{' '}
-                  <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>.
+                  Вы вправе в любой момент:
                 </p>
+                <ul>
+                  <li>
+                    отозвать согласие на сбор аналитики на странице{' '}
+                    <Link href="/analytics">Сбор аналитики и cookie</Link>;
+                  </li>
+                  <li>удалить активные подписки на цены напрямую в Telegram-боте или Mini App;</li>
+                  <li>
+                    направить запрос на получение сведений об обрабатываемых данных, их уточнение
+                    или уничтожение по электронной почте{' '}
+                    <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>{' '}
+                    (ответ и исполнение — в сроки, установленные 152-ФЗ).
+                  </li>
+                </ul>
               </>
             )}
           </div>
@@ -384,14 +616,22 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                 of booking.
               </p>
 
-              <h2>3. Responsibility for bookings</h2>
+              <h2>3. Ranking &amp; sorting transparency</h2>
+              <p>
+                When you choose “Best value” sorting, offers are ranked algorithmically based solely
+                on objective trip parameters — fare, total journey duration, and number of stops —
+                with no paid preferential placement. You can switch to “Cheapest first” or “Fastest
+                first” at any time.
+              </p>
+
+              <h2>4. Responsibility for bookings</h2>
               <p>
                 All matters concerning payment, e-ticket issuance, exchanges, refunds, and schedule
                 changes are governed by the contract between you and the chosen partner (airline or
                 travel agency).
               </p>
 
-              <h2>4. Automated scraping restrictions</h2>
+              <h2>5. Automated scraping restrictions</h2>
               <p>
                 Using automated scripts, bots, or scrapers to harvest search results from this
                 platform is prohibited. Request rate limits are enforced to maintain reliable
@@ -420,14 +660,24 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                 наличие мест фиксируются на сайте продавца в момент оформления бронирования.
               </p>
 
-              <h2>3. Ответственность по бронированиям</h2>
+              <h2>3. Правила ранжирования выдачи (ст. 10.2-2 149-ФЗ)</h2>
+              <p>
+                В результатах поиска применяется неперсонализированное алгоритмическое ранжирование
+                рейсов: в режиме сортировки «Оптимальные» порядок карточек рассчитывается по
+                объективным параметрам перелёта (стоимость билета, общая длительность в пути и
+                количество пересадок) без скрытого платного продвижения отдельных предложений.
+                Пользователь может в любой момент переключить сортировку на «Сначала дешёвые» или
+                «Сначала быстрые».
+              </p>
+
+              <h2>4. Ответственность по бронированиям</h2>
               <p>
                 Все вопросы, связанные с оплатой, выпиской маршрутной квитанции, обменом, возвратом
                 билетов и изменениями расписания, регулируются договором между пользователем и
                 выбранным партнёром (авиакомпанией или агентством).
               </p>
 
-              <h2>4. Ограничение автоматического парсинга</h2>
+              <h2>5. Ограничение автоматического парсинга</h2>
               <p>
                 Запрещается использовать автоматизированные скрипты и парсеры для массового сбора
                 выдачи сервиса. Для защиты стабильности работы применяются ограничения частоты

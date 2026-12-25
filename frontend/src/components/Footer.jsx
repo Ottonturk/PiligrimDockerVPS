@@ -6,6 +6,7 @@ import { CURATED_ROUTES, getLocalizedRoutes } from '../lib/routesCatalog.js';
 import { SITE_CONFIG } from '../lib/formatters.js';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
+import { openConsentBanner } from '../lib/consent.js';
 import { useTelegram } from './TelegramProvider.jsx';
 
 export default function Footer() {
@@ -14,7 +15,7 @@ export default function Footer() {
   const dict = getDictionary(locale);
   const { isTma } = useTelegram();
 
-  // В Telegram Mini App скрываем тяжёлый веб-футер, оставляя компактное уведомление
+  // В Telegram Mini App скрываем тяжёлый веб-футер, оставляя компактное уведомление и ссылку на сбор аналитики
   if (isTma) {
     return (
       <footer className="tma-footer">
@@ -22,6 +23,8 @@ export default function Footer() {
           <p className="tma-footer__note">
             {SITE_CONFIG.brandName} — {dict.footer.tmaNote}{' '}
             <Link href={localizePath('/about', locale)}>{dict.footer.tmaMore}</Link>
+            {' · '}
+            <Link href={localizePath('/analytics', locale)}>{dict.footer.linkAnalytics}</Link>
           </p>
         </div>
       </footer>
@@ -72,6 +75,18 @@ export default function Footer() {
               </li>
               <li>
                 <Link href={localizePath('/privacy', locale)}>{dict.footer.linkPrivacy}</Link>
+              </li>
+              <li>
+                <Link href={localizePath('/analytics', locale)}>{dict.footer.linkAnalytics}</Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => openConsentBanner()}
+                >
+                  {dict.footer.cookieSettingsBtn}
+                </button>
               </li>
             </ul>
           </div>

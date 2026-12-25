@@ -14,6 +14,7 @@ export default function sitemap() {
     { path: '/about', changeFrequency: 'monthly', priority: 0.5 },
     { path: '/contacts', changeFrequency: 'monthly', priority: 0.5 },
     { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
+    { path: '/analytics', changeFrequency: 'yearly', priority: 0.3 },
     { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
     ...CURATED_ROUTES.map((route) => ({
       path: `/flights/${route.slug}`,

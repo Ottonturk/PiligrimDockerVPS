@@ -1912,3 +1912,106 @@ html.is-tma .hero {
   font-size: 12px;
   color: #8ba5c4;
 }
+
+.footer-link-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #c9ddf5;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.footer-link-btn:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   Cookie & Analytics Consent Banner (152-FZ / UK GDPR)
+   ========================================================================== */
+
+.cookie-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  background: rgba(13, 35, 59, 0.96);
+  backdrop-filter: blur(8px);
+  color: #e8f1fb;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -8px 24px rgba(10, 25, 47, 0.22);
+  padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.cookie-banner__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.cookie-banner__text {
+  flex: 1 1 360px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d6e4f4;
+}
+
+.cookie-banner__text strong {
+  color: #ffffff;
+}
+
+.cookie-banner__text a {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
+.cookie-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cookie-banner__actions .btn--secondary {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.cookie-banner__actions .btn--secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.consent-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  margin: 12px 0 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.consent-panel__status {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.consent-panel__status strong {
+  color: var(--text-primary);
+}
+
+.consent-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
