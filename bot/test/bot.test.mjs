@@ -8,7 +8,21 @@ import {
   parseDateToken,
   parseFlightSearchText,
 } from '../src/queryParser.js';
-import { buildAlertsCabinetKeyboard, buildHomeKeyboard } from '../src/keyboards.js';
+import {
+  buildAlertsCabinetKeyboard,
+  buildHomeKeyboard,
+  buildLanguageKeyboard,
+  buildSearchKeyboard,
+} from '../src/keyboards.js';
+import {
+  detectTelegramLang,
+  formatBotMinutes,
+  formatBotOfferPrice,
+  formatBotShortDate,
+  getBotStrings,
+  localizeMiniAppUrl,
+  normalizeBotLang,
+} from '../src/i18n.js';
 
 test('parseDateToken parses YYYY-MM-DD, DD.MM.YYYY, and DD.MM cleanly', () => {
   const ref = new Date('2026-06-01T00:00:00Z');
@@ -113,4 +127,61 @@ test('parseAlertDeepLinkPayload parses web-to-bot alert deep links safely', () =
   assert.equal(parseAlertDeepLinkPayload('alert_MOW_IST_2027-13-40_15000'), null);
   assert.equal(parseAlertDeepLinkPayload('alert_MOW_IST_2027-02-15_100'), null);
   assert.equal(parseAlertDeepLinkPayload('random_payload'), null);
+});
+
+test('bot i18n supports RU and British English, Mini App /en links, and localized keyboards', () => {
+  assert.equal(normalizeBotLang('en-GB'), 'en');
+  assert.equal(normalizeBotLang('ru'), 'ru');
+  assert.equal(normalizeBotLang('de'), 'ru');
+
+  assert.equal(detectTelegramLang({ language_code: 'en' }), 'en');
+  assert.equal(detectTelegramLang({ language_code: 'en-GB' }), 'en');
+  assert.equal(detectTelegramLang({ language_code: 'ru' }), 'ru');
+  assert.equal(detectTelegramLang({}), 'ru');
+
+  assert.equal(localizeMiniAppUrl('https://piligrim.io', '/', 'ru'), 'https://piligrim.io');
+  assert.equal(localizeMiniAppUrl('https://piligrim.io', '/', 'en'), 'https://piligrim.io/en');
+  assert.equal(
+    localizeMiniAppUrl('https://piligrim.io', '/search?origin=MOW&destination=IST', 'en'),
+    'https://piligrim.io/en/search?origin=MOW&destination=IST'
+  );
+
+  assert.equal(formatBotShortDate('2026-07-15', 'ru'), '15 июл');
+  assert.equal(formatBotShortDate('2026-07-15', 'en'), '15 Jul');
+  assert.equal(formatBotMinutes(205, 'ru'), '3ч 25м');
+  assert.equal(formatBotMinutes(205, 'en'), '3h 25m');
+  assert.equal(formatBotOfferPrice({ priceOriginal: 250, currency: 'GBP' }, 'en'), '£250');
+
+  const enStrings = getBotStrings('en');
+  assert.ok(enStrings.homeBody.includes('authorised'));
+
+  const enHomeKb = buildHomeKeyboard('https://piligrim.io', 'en');
+  const enHomeButtons = enHomeKb.inline_keyboard.flat();
+  assert.ok(enHomeButtons.some((b) => b.web_app?.url === 'https://piligrim.io/en'));
+  assert.ok(enHomeButtons.some((b) => b.callback_data === 'lang:toggle'));
+
+  const enSearchKb = buildSearchKeyboard({
+    page: 1,
+    totalPages: 1,
+    sortBy: 'smart_score',
+    directOnly: false,
+    withBaggage: false,
+    paymentRegion: '',
+    siteUrl: 'https://piligrim.io',
+    origin: 'MOW',
+    destination: 'TYO',
+    departureDate: '2027-03-10',
+    lang: 'en',
+  });
+  const enSearchButtons = enSearchKb.inline_keyboard.flat();
+  assert.ok(
+    enSearchButtons.some(
+      (b) => b.web_app?.url === 'https://piligrim.io/en/search?origin=MOW&destination=TYO&departureDate=2027-03-10&adults=1'
+    )
+  );
+
+  const langKb = buildLanguageKeyboard('en');
+  const langButtons = langKb.inline_keyboard.flat();
+  assert.ok(langButtons.some((b) => b.callback_data === 'lang:set:ru'));
+  assert.ok(langButtons.some((b) => b.callback_data === 'lang:set:en' && b.text.includes('✅')));
 });

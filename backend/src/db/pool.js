@@ -20,6 +20,7 @@ export async function initDb() {
     );
 
     ALTER TABLE users ADD COLUMN IF NOT EXISTS region VARCHAR(10) DEFAULT 'RU';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(8) DEFAULT 'ru';
 
     CREATE TABLE IF NOT EXISTS partner_clicks (
       id SERIAL PRIMARY KEY,

@@ -3,12 +3,18 @@ import {
   handleAlertCommand,
   handleAlertsCommand,
   handleCallback,
+  handleLangCommand,
   handleStart,
   handleStats,
   handleTextSearch,
 } from './handlers.js';
 import { checkDueAlerts } from './backendClient.js';
-import { formatShortRuDate } from './queryParser.js';
+import {
+  formatBotRub,
+  formatBotShortDate,
+  getBotStrings,
+  normalizeBotLang,
+} from './i18n.js';
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const botHandle = `@${(process.env.BOT_USERNAME || 'PilgrimTravel_bot').replace(/^@/, '')}`;
@@ -20,22 +26,29 @@ async function runAlertsTick(bot) {
     const triggered = Array.isArray(report?.triggered) ? report.triggered : [];
 
     for (const item of triggered) {
-      const stopsText = item.maxStops === 0 ? 'прямой' : `${item.maxStops} перес.`;
-      const priceText = `${Math.round(item.bestPriceRub).toLocaleString('ru-RU')} ₽`;
-      const targetText = `${Math.round(item.targetPriceRub).toLocaleString('ru-RU')} ₽`;
+      const lang = normalizeBotLang(item.language);
+      const t = getBotStrings(lang);
+      const stopsText = item.maxStops === 0 ? t.stopsDirectLower : t.stopsCount(item.maxStops);
+      const priceText = formatBotRub(item.bestPriceRub, lang);
+      const targetText = formatBotRub(item.targetPriceRub, lang);
       const kb = new InlineKeyboard()
-        .url('✈ Перейти к билету', item.redirectUrl)
+        .url(t.buttons.goToTicket, item.redirectUrl)
         .row()
-        .text('🔔 Личный кабинет подписок', 'alerts:cabinet');
+        .text(t.buttons.alertsCabinet, 'alerts:cabinet');
 
       await bot.api
         .sendMessage(
           item.telegramId,
-          `🔥 <b>Цена снизилась по вашей подписке!</b>\n\n` +
-            `✈ <b>${item.origin} → ${item.destination}</b> (${formatShortRuDate(item.departureDate)})\n` +
-            `🛫 ${item.airline || 'Авиакомпания'} (${item.flightNumber || 'рейс'}) · ${stopsText}\n` +
-            `💵 Найдено за <b>${priceText}</b> (ваша цель: до ${targetText})\n\n` +
-            `<i>Переход ведёт на сайт партнёра без комиссии.</i>`,
+          t.alertNotification({
+            origin: item.origin,
+            dest: item.destination,
+            dateLabel: formatBotShortDate(item.departureDate, lang),
+            airline: item.airline,
+            flightNumber: item.flightNumber,
+            stopsText,
+            priceText,
+            targetText,
+          }),
           {
             parse_mode: 'HTML',
             link_preview_options: { is_disabled: true },
@@ -58,6 +71,7 @@ if (!token || token === 'your_token_here') {
   bot.use(
     session({
       initial: () => ({
+        lang: null,
         origin: '',
         destination: '',
         departureDate: '',
@@ -75,6 +89,7 @@ if (!token || token === 'your_token_here') {
   );
 
   bot.command('start', handleStart);
+  bot.command('lang', handleLangCommand);
   bot.command('alerts', handleAlertsCommand);
   bot.command('alert', handleAlertCommand);
   bot.command('stats', handleStats);
@@ -85,20 +100,35 @@ if (!token || token === 'your_token_here') {
     console.error('Bot error:', err.error || err);
   });
 
+  // Регистрируем меню команд Telegram отдельно для EN (default) и RU
   bot.api
     .setMyCommands([
-      { command: 'start', description: 'Главное меню и поиск авиабилетов' },
-      { command: 'alerts', description: 'Личный кабинет подписок на цены' },
-      { command: 'alert', description: 'Создать подписку: /alert MOW IST 2026-07-15 15000' },
-      { command: 'stats', description: 'Статистика сервиса (для админа)' },
+      { command: 'start', description: 'Main menu & flight search' },
+      { command: 'alerts', description: 'My price drop alerts' },
+      { command: 'alert', description: 'Create alert: /alert MOW IST 2026-07-15 15000' },
+      { command: 'lang', description: 'Switch language (RU / EN)' },
+      { command: 'stats', description: 'Service statistics (admin)' },
     ])
-    .catch((err) => console.warn('setMyCommands warning:', err.message));
+    .catch((err) => console.warn('setMyCommands (default/en) warning:', err.message));
+
+  bot.api
+    .setMyCommands(
+      [
+        { command: 'start', description: 'Главное меню и поиск авиабилетов' },
+        { command: 'alerts', description: 'Личный кабинет подписок на цены' },
+        { command: 'alert', description: 'Создать подписку: /alert MOW IST 2026-07-15 15000' },
+        { command: 'lang', description: 'Переключить язык (RU / EN)' },
+        { command: 'stats', description: 'Статистика сервиса (для админа)' },
+      ],
+      { language_code: 'ru' }
+    )
+    .catch((err) => console.warn('setMyCommands (ru) warning:', err.message));
 
   // Запускаем фоновую проверку подписок на снижение цены
   setInterval(() => {
     runAlertsTick(bot);
   }, alertIntervalMinutes * 60_000);
 
-  console.log(`Starting ${botHandle} (alert check every ${alertIntervalMinutes}m)...`);
+  console.log(`Starting ${botHandle} (RU/EN-GB, alert check every ${alertIntervalMinutes}m)...`);
   bot.start();
 }
