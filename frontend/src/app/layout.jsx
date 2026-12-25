@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
+import CookieConsentBanner from '../components/CookieConsentBanner.jsx';
 import { TelegramProvider } from '../components/TelegramProvider.jsx';
 import { CurrencyProvider } from '../components/CurrencyProvider.jsx';
 import YandexMetrika from '../components/YandexMetrika.jsx';
@@ -94,6 +95,7 @@ export default async function RootLayout({ children }) {
               <Header />
               <main className="app-main">{children}</main>
               <Footer />
+              <CookieConsentBanner />
             </div>
           </CurrencyProvider>
         </TelegramProvider>

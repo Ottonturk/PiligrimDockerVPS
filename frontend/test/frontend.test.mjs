@@ -43,6 +43,11 @@ import {
   normalizeCarrierCode,
 } from '../src/lib/airlinesCatalog.js';
 import {
+  CONSENT_ACCEPTED,
+  CONSENT_NECESSARY,
+  normalizeConsentValue,
+} from '../src/lib/consent.js';
+import {
   buildAlertBotDeepLink,
   buildAlertsCabinetBotLink,
   normalizeBotUsername,
@@ -395,4 +400,10 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
     buildOgImageUrl({ siteUrl: 'https://piligrim.io', locale: 'en', type: 'route', slug: 'mow-tyo' }),
     'https://piligrim.io/og?locale=en&type=route&slug=mow-tyo'
   );
+
+  // 152-FZ / Cookie consent value normalization
+  assert.equal(normalizeConsentValue('accepted'), CONSENT_ACCEPTED);
+  assert.equal(normalizeConsentValue('NECESSARY'), CONSENT_NECESSARY);
+  assert.equal(normalizeConsentValue('unknown'), null);
+  assert.equal(normalizeConsentValue(''), null);
 });

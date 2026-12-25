@@ -276,7 +276,21 @@ export const DICTIONARIES = {
       linkAbout: 'О сервисе',
       linkContacts: 'Контакты',
       linkTerms: 'Соглашение',
-      linkPrivacy: 'Конфиденциальность',
+      linkPrivacy: 'Конфиденциальность (152-ФЗ)',
+      linkAnalytics: 'Сбор аналитики и cookie',
+      cookieSettingsBtn: 'Настройки cookie',
+    },
+    consent: {
+      bannerTitle: 'Файлы cookie и аналитика',
+      bannerText:
+        'Мы используем техническое хранилище (история поиска, валюта) и, с вашего согласия, веб-аналитику Яндекс Метрики для улучшения работы сервиса в соответствии со ст. 9 и 18.1 152-ФЗ.',
+      moreLink: 'Подробнее о сборе аналитики',
+      acceptBtn: 'Принять',
+      necessaryBtn: 'Только необходимые',
+      currentStatusLabel: 'Текущий выбор в этом браузере:',
+      statusAccepted: 'Аналитика (Яндекс Метрика) разрешена',
+      statusNecessary: 'Только необходимые технические данные (аналитика отключена)',
+      statusUnset: 'Не выбран (аналитика отключена до вашего согласия)',
     },
   },
 
@@ -552,6 +566,20 @@ export const DICTIONARIES = {
       linkContacts: 'Contact',
       linkTerms: 'Terms of use',
       linkPrivacy: 'Privacy policy',
+      linkAnalytics: 'Analytics & cookies',
+      cookieSettingsBtn: 'Cookie preferences',
+    },
+    consent: {
+      bannerTitle: 'Cookies & analytics',
+      bannerText:
+        'We use essential browser storage (recent searches, currency preference) and, with your consent, Yandex Metrika analytics to improve search speed and reliability.',
+      moreLink: 'Analytics & cookie policy',
+      acceptBtn: 'Accept analytics',
+      necessaryBtn: 'Essential only',
+      currentStatusLabel: 'Current preference in this browser:',
+      statusAccepted: 'Analytics (Yandex Metrika) enabled',
+      statusNecessary: 'Essential storage only (analytics disabled)',
+      statusUnset: 'Not yet selected (analytics disabled until you consent)',
     },
   },
 };
