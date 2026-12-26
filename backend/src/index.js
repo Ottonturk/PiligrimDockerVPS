@@ -1,6 +1,7 @@
 import express from 'express';
 import { config } from './config/env.js';
-import { checkDb, initDb, pool } from './db/pool.js';
+import { checkDbShards, initDb } from './db/pool.js';
+import { getActiveShards } from './db/dbRouter.js';
 import { connectRedis, redis } from './db/redis.js';
 import { getEnabledProviderKeys } from './services/searchAggregator.js';
 import { isTravelpayoutsMockMode } from './adapters/travelpayoutsAdapter.js';
@@ -26,14 +27,18 @@ app.use('/api', (_req, res, next) => {
 });
 
 app.get('/api/health', async (_req, res) => {
-  let dbOk = false;
+  let dbShards = { shardingEnabled: false, global: false, ru: null };
   let redisOk = false;
   try {
-    dbOk = await checkDb();
+    dbShards = await checkDbShards();
   } catch {}
   try {
     redisOk = redis.isOpen && (await redis.ping()) === 'PONG';
   } catch {}
+
+  const dbOk = dbShards.shardingEnabled
+    ? Boolean(dbShards.global && dbShards.ru)
+    : Boolean(dbShards.global);
 
   res.json({
     status: 'ok',
@@ -42,6 +47,7 @@ app.get('/api/health', async (_req, res) => {
     travelpayoutsMode: isTravelpayoutsMockMode() ? 'mock' : 'live',
     directory: getDirectoryStats(),
     db: dbOk,
+    dbShards,
     redis: redisOk,
     timestamp: new Date().toISOString(),
   });
@@ -53,28 +59,78 @@ app.get('/api/v1/stats', async (req, res) => {
     return res.status(403).json({ error: 'Доступ запрещен' });
   }
 
-  if (!pool) {
-    return res.json({ totalUsers: 0, activeAlerts: 0, clicksByMarketplace: [], topRoutes: [] });
+  const activeShards = getActiveShards();
+  if (activeShards.length === 0) {
+    return res.json({ totalUsers: 0, activeAlerts: 0, clicksByMarketplace: [], topRoutes: [], byShard: {} });
   }
 
-  const [usersRes, clicksRes, alertsRes, routesRes] = await Promise.all([
-    pool.query('SELECT COUNT(*)::int AS count FROM users'),
-    pool.query('SELECT marketplace, COUNT(*)::int AS clicks FROM partner_clicks GROUP BY marketplace'),
-    pool.query('SELECT COUNT(*)::int AS count FROM price_alerts WHERE is_active = TRUE'),
-    pool.query(
-      `SELECT origin, destination, COUNT(*)::int AS clicks
-       FROM partner_clicks
-       WHERE origin IS NOT NULL AND destination IS NOT NULL
-       GROUP BY origin, destination
-       ORDER BY clicks DESC
-       LIMIT 5`
-    ),
-  ]);
+  const shardReports = await Promise.all(
+    activeShards.map(async ({ shard, pool: shardPool }) => {
+      try {
+        const [usersRes, clicksRes, alertsRes, routesRes] = await Promise.all([
+          shardPool.query('SELECT COUNT(*)::int AS count FROM users'),
+          shardPool.query('SELECT marketplace, COUNT(*)::int AS clicks FROM partner_clicks GROUP BY marketplace'),
+          shardPool.query('SELECT COUNT(*)::int AS count FROM price_alerts WHERE is_active = TRUE'),
+          shardPool.query(
+            `SELECT origin, destination, COUNT(*)::int AS clicks
+             FROM partner_clicks
+             WHERE origin IS NOT NULL AND destination IS NOT NULL
+             GROUP BY origin, destination
+             ORDER BY clicks DESC
+             LIMIT 10`
+          ),
+        ]);
+        return {
+          shard,
+          ok: true,
+          users: usersRes.rows[0].count,
+          alerts: alertsRes.rows[0].count,
+          clicks: clicksRes.rows,
+          routes: routesRes.rows,
+        };
+      } catch (err) {
+        console.warn(`Stats query failed on shard ${shard}:`, err.message);
+        return { shard, ok: false, users: 0, alerts: 0, clicks: [], routes: [] };
+      }
+    })
+  );
+
+  let totalUsers = 0;
+  let activeAlerts = 0;
+  const clicksMap = new Map();
+  const routesMap = new Map();
+  const byShard = {};
+
+  for (const rep of shardReports) {
+    totalUsers += rep.users;
+    activeAlerts += rep.alerts;
+    byShard[rep.shard] = { ok: rep.ok, users: rep.users, activeAlerts: rep.alerts };
+
+    for (const row of rep.clicks) {
+      clicksMap.set(row.marketplace, (clicksMap.get(row.marketplace) || 0) + Number(row.clicks));
+    }
+    for (const row of rep.routes) {
+      const key = `${row.origin}:${row.destination}`;
+      const existing = routesMap.get(key) || { origin: row.origin, destination: row.destination, clicks: 0 };
+      existing.clicks += Number(row.clicks);
+      routesMap.set(key, existing);
+    }
+  }
+
+  const clicksByMarketplace = Array.from(clicksMap.entries()).map(([marketplace, clicks]) => ({
+    marketplace,
+    clicks,
+  }));
+  const topRoutes = Array.from(routesMap.values())
+    .sort((a, b) => b.clicks - a.clicks)
+    .slice(0, 5);
+
   res.json({
-    totalUsers: usersRes.rows[0].count,
-    activeAlerts: alertsRes.rows[0].count,
-    clicksByMarketplace: clicksRes.rows,
-    topRoutes: routesRes.rows,
+    totalUsers,
+    activeAlerts,
+    clicksByMarketplace,
+    topRoutes,
+    byShard,
   });
 });
 

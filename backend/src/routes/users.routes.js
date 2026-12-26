@@ -6,6 +6,7 @@ import {
   normalizeUserLanguage,
   setUserLanguage,
 } from '../services/userPrefsService.js';
+import { getRequestResidencyHint } from '../db/dbRouter.js';
 
 const router = express.Router();
 
@@ -57,7 +58,12 @@ router.put('/language', async (req, res) => {
     return res.status(400).json({ error: 'Поддерживаются только языки ru и en.' });
   }
   try {
-    const saved = await setUserLanguage(tgId, lang, req.body?.username || null);
+    const saved = await setUserLanguage(
+      tgId,
+      lang,
+      req.body?.username || null,
+      getRequestResidencyHint(req)
+    );
     return res.json({ telegramId: tgId, language: saved });
   } catch (err) {
     console.error('Set user language error:', err.message);

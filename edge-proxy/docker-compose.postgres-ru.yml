@@ -1,0 +1,29 @@
+# Выделенный RU-шард PostgreSQL 16 на московском VPS (194.58.90.227, 2 ГБ RAM / 20 ГБ SSD).
+# БЕЗОПАСНОСТЬ: порт 5432 привязан СТРОГО к приватному WireGuard IP (10.10.0.1) и НЕ доступен из интернета!
+#
+# Запуск на 194.58.90.227 (после настройки WireGuard wg0 = 10.10.0.1):
+#   cp .env.postgres-ru.example .env.postgres-ru   # и задайте надёжный POSTGRES_RU_PASSWORD
+#   docker compose -f docker-compose.postgres-ru.yml --env-file .env.postgres-ru up -d
+
+services:
+  postgres-ru:
+    image: postgres:16-alpine
+    container_name: piligrim-postgres-ru
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_RU_USER:-piligrim_ru}
+      POSTGRES_PASSWORD: ${POSTGRES_RU_PASSWORD:?POSTGRES_RU_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_RU_DB:-piligrim_ru_db}
+    ports:
+      - "${WG_MOSCOW_IP:-10.10.0.1}:5432:5432"
+    volumes:
+      - postgres_ru_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_RU_USER:-piligrim_ru} -d ${POSTGRES_RU_DB:-piligrim_ru_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_ru_data:

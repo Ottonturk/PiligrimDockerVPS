@@ -35,6 +35,7 @@ export const config = {
   port: Number(process.env.PORT) || 3000,
   domainName: (process.env.DOMAIN_NAME || 'http://localhost:8081').replace(/\/$/, ''),
   databaseUrl: process.env.DATABASE_URL || '',
+  databaseUrlRu: process.env.DATABASE_URL_RU || '',
   redisUrl: process.env.REDIS_URL || '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   botUsername: process.env.BOT_USERNAME || '',

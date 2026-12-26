@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { resolveUserShard } from '../db/dbRouter.js';
 
 const memoryLanguages = new Map();
 
@@ -18,7 +19,8 @@ export async function getUserLanguage(telegramId) {
   if (!Number.isFinite(tgId) || tgId <= 0) return null;
 
   if (pool) {
-    const { rows } = await pool.query(
+    const { pool: targetPool } = await resolveUserShard(tgId);
+    const { rows } = await targetPool.query(
       'SELECT language FROM users WHERE telegram_id = $1 LIMIT 1',
       [tgId]
     );
@@ -28,7 +30,7 @@ export async function getUserLanguage(telegramId) {
   return memoryLanguages.get(tgId) || null;
 }
 
-export async function setUserLanguage(telegramId, language, username = null) {
+export async function setUserLanguage(telegramId, language, username = null, hints = {}) {
   const tgId = Number(telegramId);
   const normalized = normalizeUserLanguage(language);
   if (!Number.isFinite(tgId) || tgId <= 0 || !normalized) {
@@ -36,13 +38,17 @@ export async function setUserLanguage(telegramId, language, username = null) {
   }
 
   if (pool) {
-    await pool.query(
-      `INSERT INTO users (telegram_id, username, language)
-       VALUES ($1, $2, $3)
+    const { shard, pool: targetPool } = await resolveUserShard(tgId, {
+      ...hints,
+      language: normalized,
+    });
+    await targetPool.query(
+      `INSERT INTO users (telegram_id, username, language, data_residency)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (telegram_id) DO UPDATE
        SET language = EXCLUDED.language,
            username = COALESCE(EXCLUDED.username, users.username)`,
-      [tgId, username ? String(username).slice(0, 255) : null, normalized]
+      [tgId, username ? String(username).slice(0, 255) : null, normalized, shard]
     );
     return normalized;
   }

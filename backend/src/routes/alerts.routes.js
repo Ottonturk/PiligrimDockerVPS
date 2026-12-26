@@ -7,6 +7,7 @@ import {
   listUserAlerts,
 } from '../services/alertsService.js';
 import { verifyTelegramInitData } from '../utils/telegramAuth.js';
+import { getRequestResidencyHint } from '../db/dbRouter.js';
 
 const router = Router();
 const IATA_REGEX = /^[A-Z]{3}$/;
@@ -72,7 +73,12 @@ function resolveAuthorizedTelegramUser(req) {
           : 'Не удалось подтвердить подпись Telegram Mini App.';
       return { ok: false, status: 401, error: msg };
     }
-    return { ok: true, telegramId: verified.telegramId, authMode: 'tma' };
+    return {
+      ok: true,
+      telegramId: verified.telegramId,
+      language: verified.user?.language_code || null,
+      authMode: 'tma',
+    };
   }
 
   return {
@@ -92,7 +98,8 @@ router.get('/', async (req, res) => {
   }
 
   try {
-    const items = await listUserAlerts(auth.telegramId);
+    const hints = { ...getRequestResidencyHint(req), language: auth.language || getRequestResidencyHint(req).language };
+    const items = await listUserAlerts(auth.telegramId, hints);
     return res.json({ total: items.length, items });
   } catch (err) {
     console.error('List alerts error:', err);
@@ -125,12 +132,14 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    const reqHint = getRequestResidencyHint(req);
     const { alert, updated } = await createOrUpdateAlert({
       telegramId: auth.telegramId,
       origin,
       destination,
       departureDate,
       targetPriceRub,
+      hints: { ...reqHint, language: auth.language || reqHint.language },
     });
     return res.status(updated ? 200 : 201).json({ updated, alert });
   } catch (err) {

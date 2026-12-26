@@ -2,6 +2,12 @@ import { Router } from 'express';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
+import {
+  getPoolForShard,
+  getRequestResidencyHint,
+  resolveInitialShard,
+  resolveUserShard,
+} from '../db/dbRouter.js';
 
 const router = Router();
 const TOKEN_REGEX = /^[a-f0-9]{8,32}$/i;
@@ -50,8 +56,24 @@ router.get('/:token', async (req, res) => {
     }
 
     if (pool) {
-      pool
-        .query(
+      const reqHint = getRequestResidencyHint(req);
+      const writeClick = async () => {
+        const targetPool = payload.telegramId
+          ? (
+              await resolveUserShard(payload.telegramId, {
+                ...reqHint,
+                explicitResidency: payload.residency || reqHint.explicitResidency,
+              })
+            ).pool
+          : getPoolForShard(
+              resolveInitialShard({
+                ...reqHint,
+                explicitResidency: payload.residency || reqHint.explicitResidency,
+              })
+            );
+
+        if (!targetPool) return;
+        await targetPool.query(
           `INSERT INTO partner_clicks (
              telegram_id, marketplace, external_id, product_title,
              price_rub, price_original, currency, origin, destination,
@@ -72,8 +94,9 @@ router.get('/:token', async (req, res) => {
             payload.userSource || 'web',
             payload.subId || null,
           ]
-        )
-        .catch((e) => console.error('Click log error:', e.message));
+        );
+      };
+      writeClick().catch((e) => console.error('Click log error:', e.message));
     }
 
     return res.redirect(302, safeUrl);
