@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { buildFlightHash, minutesToIsoDuration } from '../src/utils/flightHash.js';
 import { signTelegramInitData, verifyTelegramInitData } from '../src/utils/telegramAuth.js';
+import {
+  SHARD_GLOBAL,
+  SHARD_RU,
+  getRequestResidencyHint,
+  normalizeShard,
+  resolveInitialShard,
+} from '../src/db/dbRouter.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
   buildAviasalesAffiliateUrl,
@@ -443,6 +450,42 @@ test('verifyTelegramInitData validates HMAC-SHA256 signature, expiry, and reject
   assert.equal(expired.reason, 'init_data_expired');
 });
 
+test('dbRouter resolves RU vs GLOBAL residency shards deterministically without desync', () => {
+  assert.equal(normalizeShard('ru'), SHARD_RU);
+  assert.equal(normalizeShard('GLOBAL'), SHARD_GLOBAL);
+  assert.equal(normalizeShard('other'), null);
+
+  // Явный флаг резидентства имеет высший приоритет
+  assert.equal(resolveInitialShard({ explicitResidency: 'RU', language: 'en' }), SHARD_RU);
+  assert.equal(resolveInitialShard({ explicitResidency: 'GLOBAL', language: 'ru' }), SHARD_GLOBAL);
+
+  // По языку: en* -> GLOBAL (США), ru* -> RU (Москва)
+  assert.equal(resolveInitialShard({ language: 'en-GB' }), SHARD_GLOBAL);
+  assert.equal(resolveInitialShard({ language: 'en' }), SHARD_GLOBAL);
+  assert.equal(resolveInitialShard({ language: 'ru' }), SHARD_RU);
+
+  // По региону оплаты / Edge-узлу
+  assert.equal(resolveInitialShard({ paymentRegion: 'GLOBAL' }), SHARD_GLOBAL);
+  assert.equal(resolveInitialShard({ edgeRegion: 'RU' }), SHARD_RU);
+  assert.equal(resolveInitialShard({}), SHARD_RU);
+
+  // Парсинг HTTP-заголовков запроса
+  const mockReq = {
+    header(name) {
+      const map = {
+        'X-User-Residency': '',
+        'Accept-Language': 'en-GB,en;q=0.9',
+        'X-Edge-Node': 'msk-reg-1',
+      };
+      return map[name] || '';
+    },
+  };
+  const hint = getRequestResidencyHint(mockReq);
+  assert.equal(hint.language, 'en');
+  assert.equal(hint.edgeRegion, SHARD_RU);
+  assert.equal(resolveInitialShard(hint), SHARD_GLOBAL);
+});
+
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
   const port = 3198;
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -475,6 +518,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     assert.equal(healthRes.headers.get('x-robots-tag'), 'noindex, nofollow');
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
+    assert.equal(health.dbShards.shardingEnabled, false);
     assert.equal(health.service, 'piligrim-flights-backend');
     assert.deepEqual(health.providers, ['aviasales']);
     assert.equal(health.travelpayoutsMode, 'mock');

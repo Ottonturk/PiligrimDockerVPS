@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
+import { getRequestResidencyHint, resolveUserShard } from '../db/dbRouter.js';
 
 const ADMIN_IDS = new Set(config.adminIds);
 
@@ -94,15 +95,17 @@ export function createRateLimiter({
       console.warn('RateLimiter Redis error:', err.message);
     }
 
-    // Сохраняем статистику дневного использования в PostgreSQL для Telegram-пользователей
+    // Сохраняем статистику дневного использования в домашний шард PostgreSQL для Telegram-пользователей
     if (trackDailyUsage && pool && actor.telegramId) {
-      pool
-        .query(
-          `INSERT INTO user_daily_usage (telegram_id, usage_date, requests_count)
-           VALUES ($1, CURRENT_DATE, 1)
-           ON CONFLICT (telegram_id, usage_date)
-           DO UPDATE SET requests_count = user_daily_usage.requests_count + 1`,
-          [actor.telegramId]
+      resolveUserShard(actor.telegramId, getRequestResidencyHint(req))
+        .then(({ pool: targetPool }) =>
+          targetPool?.query(
+            `INSERT INTO user_daily_usage (telegram_id, usage_date, requests_count)
+             VALUES ($1, CURRENT_DATE, 1)
+             ON CONFLICT (telegram_id, usage_date)
+             DO UPDATE SET requests_count = user_daily_usage.requests_count + 1`,
+            [actor.telegramId]
+          )
         )
         .catch((err) => console.error('RateLimiter DB error:', err.message));
     }

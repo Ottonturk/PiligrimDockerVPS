@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
+import { getRequestResidencyHint, resolveUserShard } from '../db/dbRouter.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../services/searchAggregator.js';
 import { buildLiveSearchFallback } from '../adapters/travelpayoutsAdapter.js';
 import { getLiveFxRates } from '../services/currencyService.js';
@@ -212,14 +213,17 @@ async function createLiveSearchRedirect({ domain, actor, origin, destination, de
   };
 }
 
-function upsertTelegramUser(actor, paymentRegion) {
+function upsertTelegramUser(actor, paymentRegion, req) {
   if (!pool || !actor?.telegramId) return;
   const safeRegion = paymentRegion === 'GLOBAL' ? 'GLOBAL' : 'RU';
-  pool
-    .query(
-      `INSERT INTO users (telegram_id, region) VALUES ($1, $2)
-       ON CONFLICT (telegram_id) DO UPDATE SET region = EXCLUDED.region`,
-      [actor.telegramId, safeRegion]
+  const hints = { ...getRequestResidencyHint(req), paymentRegion: safeRegion };
+  resolveUserShard(actor.telegramId, hints)
+    .then(({ shard, pool: targetPool }) =>
+      targetPool?.query(
+        `INSERT INTO users (telegram_id, region, data_residency) VALUES ($1, $2, $3)
+         ON CONFLICT (telegram_id) DO UPDATE SET region = EXCLUDED.region`,
+        [actor.telegramId, safeRegion, shard]
+      )
     )
     .catch(() => {});
 }
@@ -233,7 +237,7 @@ router.post('/', rateLimiter, async (req, res) => {
     return res.status(400).json({ error });
   }
 
-  upsertTelegramUser(req.actor, params.paymentRegion);
+  upsertTelegramUser(req.actor, params.paymentRegion, req);
 
   try {
     const bypassCache = await allowCacheBypass(req.actor, params.refresh);

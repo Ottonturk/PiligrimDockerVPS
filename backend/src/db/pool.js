@@ -1,83 +1,128 @@
 import pg from 'pg';
 const { Pool } = pg;
 
-const dbUrl = process.env.DATABASE_URL;
+const dbUrl = (process.env.DATABASE_URL || '').trim();
+const dbUrlRu = (process.env.DATABASE_URL_RU || '').trim();
+
 export const pool = dbUrl ? new Pool({ connectionString: dbUrl }) : null;
+export const ruPool =
+  dbUrlRu && dbUrlRu !== dbUrl ? new Pool({ connectionString: dbUrlRu }) : null;
+
+export function isShardingEnabled() {
+  return Boolean(pool && ruPool);
+}
+
+export const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS users (
+    telegram_id BIGINT PRIMARY KEY,
+    username VARCHAR(255),
+    region VARCHAR(10) DEFAULT 'RU',
+    language VARCHAR(8) DEFAULT 'ru',
+    data_residency VARCHAR(10) DEFAULT 'RU',
+    default_sort VARCHAR(32) DEFAULT 'smart_score',
+    only_official BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  );
+
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS region VARCHAR(10) DEFAULT 'RU';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(8) DEFAULT 'ru';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS data_residency VARCHAR(10) DEFAULT 'RU';
+
+  CREATE TABLE IF NOT EXISTS partner_clicks (
+    id SERIAL PRIMARY KEY,
+    telegram_id BIGINT,
+    marketplace VARCHAR(32) NOT NULL,
+    external_id VARCHAR(128) NOT NULL,
+    product_title TEXT,
+    price_rub NUMERIC(12, 2),
+    price_original NUMERIC(12, 2),
+    currency VARCHAR(8) DEFAULT 'RUB',
+    origin VARCHAR(8),
+    destination VARCHAR(8),
+    departure_date DATE,
+    user_source VARCHAR(16) DEFAULT 'web',
+    sub_id VARCHAR(128),
+    clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  );
+
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS price_original NUMERIC(12, 2);
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS currency VARCHAR(8) DEFAULT 'RUB';
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS origin VARCHAR(8);
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS destination VARCHAR(8);
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS departure_date DATE;
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS user_source VARCHAR(16) DEFAULT 'web';
+  ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS sub_id VARCHAR(128);
+
+  CREATE TABLE IF NOT EXISTS user_daily_usage (
+    telegram_id BIGINT NOT NULL,
+    usage_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    requests_count INT NOT NULL DEFAULT 1,
+    PRIMARY KEY (telegram_id, usage_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS price_alerts (
+    id SERIAL PRIMARY KEY,
+    telegram_id BIGINT NOT NULL,
+    origin VARCHAR(8) NOT NULL,
+    destination VARCHAR(8) NOT NULL,
+    departure_date DATE NOT NULL,
+    target_price_rub NUMERIC(12, 2) NOT NULL,
+    last_price_rub NUMERIC(12, 2),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    last_checked_at TIMESTAMP WITH TIME ZONE,
+    last_notified_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_partner_clicks_marketplace ON partner_clicks(marketplace);
+  CREATE INDEX IF NOT EXISTS idx_partner_clicks_clicked_at ON partner_clicks(clicked_at);
+  CREATE INDEX IF NOT EXISTS idx_partner_clicks_route ON partner_clicks(origin, destination);
+  CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(telegram_id, is_active);
+  CREATE INDEX IF NOT EXISTS idx_price_alerts_active_date ON price_alerts(is_active, departure_date);
+`;
 
 export async function initDb() {
-  if (!pool) {
+  if (!pool && !ruPool) {
     console.warn('DATABASE_URL is empty — running without PostgreSQL');
     return;
   }
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      telegram_id BIGINT PRIMARY KEY,
-      username VARCHAR(255),
-      region VARCHAR(10) DEFAULT 'RU',
-      default_sort VARCHAR(32) DEFAULT 'smart_score',
-      only_official BOOLEAN DEFAULT FALSE,
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-    );
 
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS region VARCHAR(10) DEFAULT 'RU';
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(8) DEFAULT 'ru';
+  if (pool) {
+    await pool.query(SCHEMA_SQL);
+  }
 
-    CREATE TABLE IF NOT EXISTS partner_clicks (
-      id SERIAL PRIMARY KEY,
-      telegram_id BIGINT,
-      marketplace VARCHAR(32) NOT NULL,
-      external_id VARCHAR(128) NOT NULL,
-      product_title TEXT,
-      price_rub NUMERIC(12, 2),
-      price_original NUMERIC(12, 2),
-      currency VARCHAR(8) DEFAULT 'RUB',
-      origin VARCHAR(8),
-      destination VARCHAR(8),
-      departure_date DATE,
-      user_source VARCHAR(16) DEFAULT 'web',
-      sub_id VARCHAR(128),
-      clicked_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-    );
+  if (ruPool) {
+    try {
+      await ruPool.query(SCHEMA_SQL);
+      console.log('Regional RU PostgreSQL shard initialized (DATABASE_URL_RU).');
+    } catch (err) {
+      console.error('RU PostgreSQL shard init warning:', err.message);
+    }
+  }
+}
 
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS price_original NUMERIC(12, 2);
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS currency VARCHAR(8) DEFAULT 'RUB';
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS origin VARCHAR(8);
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS destination VARCHAR(8);
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS departure_date DATE;
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS user_source VARCHAR(16) DEFAULT 'web';
-    ALTER TABLE partner_clicks ADD COLUMN IF NOT EXISTS sub_id VARCHAR(128);
-
-    CREATE TABLE IF NOT EXISTS user_daily_usage (
-      telegram_id BIGINT NOT NULL,
-      usage_date DATE NOT NULL DEFAULT CURRENT_DATE,
-      requests_count INT NOT NULL DEFAULT 1,
-      PRIMARY KEY (telegram_id, usage_date)
-    );
-
-    CREATE TABLE IF NOT EXISTS price_alerts (
-      id SERIAL PRIMARY KEY,
-      telegram_id BIGINT NOT NULL,
-      origin VARCHAR(8) NOT NULL,
-      destination VARCHAR(8) NOT NULL,
-      departure_date DATE NOT NULL,
-      target_price_rub NUMERIC(12, 2) NOT NULL,
-      last_price_rub NUMERIC(12, 2),
-      is_active BOOLEAN NOT NULL DEFAULT TRUE,
-      last_checked_at TIMESTAMP WITH TIME ZONE,
-      last_notified_at TIMESTAMP WITH TIME ZONE,
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_partner_clicks_marketplace ON partner_clicks(marketplace);
-    CREATE INDEX IF NOT EXISTS idx_partner_clicks_clicked_at ON partner_clicks(clicked_at);
-    CREATE INDEX IF NOT EXISTS idx_partner_clicks_route ON partner_clicks(origin, destination);
-    CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(telegram_id, is_active);
-    CREATE INDEX IF NOT EXISTS idx_price_alerts_active_date ON price_alerts(is_active, departure_date);
-  `);
+async function pingPool(targetPool) {
+  if (!targetPool) return false;
+  try {
+    const res = await targetPool.query('SELECT 1 AS ok');
+    return res.rows[0]?.ok === 1;
+  } catch {
+    return false;
+  }
 }
 
 export async function checkDb() {
-  if (!pool) return false;
-  const res = await pool.query('SELECT 1 AS ok');
-  return res.rows[0]?.ok === 1;
+  return pingPool(pool);
+}
+
+export async function checkDbShards() {
+  const [globalOk, ruOk] = await Promise.all([
+    pingPool(pool),
+    ruPool ? pingPool(ruPool) : Promise.resolve(null),
+  ]);
+  return {
+    shardingEnabled: isShardingEnabled(),
+    global: globalOk,
+    ru: ruOk,
+  };
 }
