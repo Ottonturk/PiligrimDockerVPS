@@ -17,6 +17,11 @@ import {
 } from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
+import {
+  getHeroArtworkUrl,
+  getRouteArtworkUrl,
+  getRouteVisualVariant,
+} from '../../lib/artwork.js';
 
 export function buildHomeMetadata(locale = 'ru') {
   const seo = getRuntimeSeoConfig();
@@ -49,6 +54,48 @@ export function buildHomeMetadata(locale = 'ru') {
   };
 }
 
+function HomeRouteCard({ route, locale, dict }) {
+  const variant = getRouteVisualVariant(route.category);
+  const artUrl = getRouteArtworkUrl(route.slug, route.category);
+  const bannerStyle = artUrl
+    ? {
+        backgroundImage: `linear-gradient(180deg, rgba(16, 29, 50, 0.25) 0%, rgba(16, 29, 50, 0.72) 100%), url(${artUrl})`,
+      }
+    : undefined;
+
+  return (
+    <div className="col-12 col-sm-6 col-lg-3">
+      <Link
+        href={localizePath(`/flights/${route.slug}`, locale)}
+        className="card card--hover route-card"
+      >
+        <div
+          className={`route-card__banner route-card__banner--${variant}`}
+          style={bannerStyle}
+        >
+          <span className="badge">
+            {route.origin} → {route.destination}
+          </span>
+          <span className="route-card__banner-tag">{route.country}</span>
+        </div>
+        <div className="route-card__body">
+          <div>
+            <h3 className="route-card__title">
+              {route.originName} — {route.destinationName}
+            </h3>
+            <p className="route-card__meta" style={{ marginTop: '6px' }}>
+              {dict.routeCardDurationPrefix} {route.avgDuration}
+            </p>
+          </div>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
+            {dict.routeCardCta}
+          </span>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
 export default function HomePageView({ locale = 'ru' }) {
   const dict = getDictionary(locale).home;
   const featuredRoutes = getLocalizedRoutes(POPULAR_ROUTES.slice(0, 8), locale);
@@ -58,6 +105,12 @@ export default function HomePageView({ locale = 'ru' }) {
   const seo = getRuntimeSeoConfig();
   const orgJsonLd = buildOrganizationJsonLd(seo, locale);
   const webSiteJsonLd = buildWebSiteJsonLd(seo, locale);
+  const heroArtUrl = getHeroArtworkUrl();
+  const heroStyle = heroArtUrl
+    ? {
+        backgroundImage: `linear-gradient(135deg, rgba(16, 29, 50, 0.88) 0%, rgba(25, 48, 82, 0.72) 60%, rgba(36, 64, 104, 0.65) 100%), url(${heroArtUrl})`,
+      }
+    : undefined;
 
   const allRoutesCta =
     locale === 'en'
@@ -74,7 +127,7 @@ export default function HomePageView({ locale = 'ru' }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
       />
-      <section className="hero">
+      <section className={`hero${heroArtUrl ? ' hero--custom-art' : ''}`} style={heroStyle}>
         <div className="container">
           <h1 className="hero__title">{dict.heroTitle}</h1>
           <p className="hero__subtitle">{dict.heroSubtitle}</p>
@@ -139,27 +192,7 @@ export default function HomePageView({ locale = 'ru' }) {
 
           <div className="grid-12">
             {featuredRoutes.map((route) => (
-              <div key={route.slug} className="col-12 col-sm-6 col-lg-3">
-                <Link
-                  href={localizePath(`/flights/${route.slug}`, locale)}
-                  className="card card--hover route-card"
-                >
-                  <div>
-                    <span className="badge badge--blue" style={{ marginBottom: '8px' }}>
-                      {route.origin} → {route.destination}
-                    </span>
-                    <h3 className="route-card__title">
-                      {route.originName} — {route.destinationName}
-                    </h3>
-                    <p className="route-card__meta" style={{ marginTop: '6px' }}>
-                      {route.country} · {dict.routeCardDurationPrefix} {route.avgDuration}
-                    </p>
-                  </div>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
-                    {dict.routeCardCta}
-                  </span>
-                </Link>
-              </div>
+              <HomeRouteCard key={route.slug} route={route} locale={locale} dict={dict} />
             ))}
           </div>
         </div>
@@ -179,27 +212,7 @@ export default function HomePageView({ locale = 'ru' }) {
 
           <div className="grid-12">
             {exoticRoutes.map((route) => (
-              <div key={route.slug} className="col-12 col-sm-6 col-lg-3">
-                <Link
-                  href={localizePath(`/flights/${route.slug}`, locale)}
-                  className="card card--hover route-card"
-                >
-                  <div>
-                    <span className="badge badge--green" style={{ marginBottom: '8px' }}>
-                      {route.origin} → {route.destination}
-                    </span>
-                    <h3 className="route-card__title">
-                      {route.originName} — {route.destinationName}
-                    </h3>
-                    <p className="route-card__meta" style={{ marginTop: '6px' }}>
-                      {route.country} · {dict.routeCardDurationPrefix} {route.avgDuration}
-                    </p>
-                  </div>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
-                    {dict.routeCardCta}
-                  </span>
-                </Link>
-              </div>
+              <HomeRouteCard key={route.slug} route={route} locale={locale} dict={dict} />
             ))}
           </div>
         </div>
@@ -219,27 +232,7 @@ export default function HomePageView({ locale = 'ru' }) {
 
           <div className="grid-12">
             {asiaRoutes.map((route) => (
-              <div key={route.slug} className="col-12 col-sm-6 col-lg-3">
-                <Link
-                  href={localizePath(`/flights/${route.slug}`, locale)}
-                  className="card card--hover route-card"
-                >
-                  <div>
-                    <span className="badge badge--amber" style={{ marginBottom: '8px' }}>
-                      {route.origin} → {route.destination}
-                    </span>
-                    <h3 className="route-card__title">
-                      {route.originName} — {route.destinationName}
-                    </h3>
-                    <p className="route-card__meta" style={{ marginTop: '6px' }}>
-                      {route.country} · {dict.routeCardDurationPrefix} {route.avgDuration}
-                    </p>
-                  </div>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
-                    {dict.routeCardCta}
-                  </span>
-                </Link>
-              </div>
+              <HomeRouteCard key={route.slug} route={route} locale={locale} dict={dict} />
             ))}
           </div>
         </div>

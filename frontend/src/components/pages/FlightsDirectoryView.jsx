@@ -14,6 +14,7 @@ import {
 } from '../../lib/seo.js';
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
+import { getRouteArtworkUrl, getRouteVisualVariant } from '../../lib/artwork.js';
 
 export function buildFlightsDirectoryMetadata(locale = 'ru') {
   const seo = getRuntimeSeoConfig();
@@ -43,31 +44,44 @@ export function buildFlightsDirectoryMetadata(locale = 'ru') {
   };
 }
 
-function RouteCardItem({ route, locale, dict, badgeClass = 'badge--blue' }) {
+function RouteCardItem({ route, locale, dict }) {
+  const variant = getRouteVisualVariant(route.category);
+  const artUrl = getRouteArtworkUrl(route.slug, route.category);
+  const bannerStyle = artUrl
+    ? {
+        backgroundImage: `linear-gradient(180deg, rgba(16, 29, 50, 0.25) 0%, rgba(16, 29, 50, 0.72) 100%), url(${artUrl})`,
+      }
+    : undefined;
+
   return (
     <div className="col-12 col-sm-6 col-lg-4">
       <Link
         href={localizePath(`/flights/${route.slug}`, locale)}
         className="card card--hover route-card"
       >
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
-            <span className={`badge ${badgeClass}`}>
-              {route.origin} → {route.destination}
-            </span>
-            <span className="badge badge--neutral">{route.country}</span>
-          </div>
-          <h3 className="route-card__title">
-            {dict.cardTitlePrefix} {route.originName} — {route.destinationName}
-          </h3>
-          <p className="route-card__meta" style={{ marginTop: '6px' }}>
-            {dict.durationPrefix} {route.avgDuration} ·{' '}
-            {route.directAvailable ? dict.directYes : dict.directNo}
-          </p>
+        <div
+          className={`route-card__banner route-card__banner--${variant}`}
+          style={bannerStyle}
+        >
+          <span className="badge">
+            {route.origin} → {route.destination}
+          </span>
+          <span className="route-card__banner-tag">{route.country}</span>
         </div>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
-          {dict.cardCta}
-        </span>
+        <div className="route-card__body">
+          <div>
+            <h3 className="route-card__title">
+              {dict.cardTitlePrefix} {route.originName} — {route.destinationName}
+            </h3>
+            <p className="route-card__meta" style={{ marginTop: '6px' }}>
+              {dict.durationPrefix} {route.avgDuration} ·{' '}
+              {route.directAvailable ? dict.directYes : dict.directNo}
+            </p>
+          </div>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--brand-primary)' }}>
+            {dict.cardCta}
+          </span>
+        </div>
       </Link>
     </div>
   );
