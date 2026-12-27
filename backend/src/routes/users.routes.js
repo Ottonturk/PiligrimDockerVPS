@@ -66,6 +66,9 @@ router.put('/language', async (req, res) => {
     );
     return res.json({ telegramId: tgId, language: saved });
   } catch (err) {
+    if (err.status === 503) {
+      return res.status(503).json({ error: err.message, code: err.code });
+    }
     console.error('Set user language error:', err.message);
     return res.status(500).json({ error: 'Не удалось сохранить язык пользователя.' });
   }

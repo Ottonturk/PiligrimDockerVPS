@@ -5,7 +5,7 @@ import {
   SHARD_GLOBAL,
   getActiveShards,
   getPoolForShard,
-  resolveUserShard,
+  requireUserShard,
 } from '../db/dbRouter.js';
 import { redis } from '../db/redis.js';
 import { aggregateFlightSearch } from './searchAggregator.js';
@@ -45,7 +45,7 @@ function normalizeRow(row) {
 export async function listUserAlerts(telegramId, hints = {}) {
   const tgId = Number(telegramId);
   if (pool) {
-    const { pool: targetPool } = await resolveUserShard(tgId, hints);
+    const { pool: targetPool } = await requireUserShard(tgId, hints);
     const { rows } = await targetPool.query(
       `SELECT id, telegram_id, origin, destination, departure_date, target_price_rub,
               last_price_rub, is_active, last_checked_at, last_notified_at, created_at
@@ -77,7 +77,7 @@ export async function createOrUpdateAlert({
   const target = Math.round(Number(targetPriceRub));
 
   if (pool) {
-    const { shard, pool: targetPool } = await resolveUserShard(tgId, hints);
+    const { shard, pool: targetPool } = await requireUserShard(tgId, hints);
 
     // Фиксируем домашний шард пользователя в users при первом создании подписки
     await targetPool
@@ -167,7 +167,7 @@ export async function deleteUserAlert(telegramId, alertId) {
   const id = Number(alertId);
 
   if (pool) {
-    const { pool: targetPool } = await resolveUserShard(tgId);
+    const { pool: targetPool } = await requireUserShard(tgId);
     const { rowCount } = await targetPool.query(
       `UPDATE price_alerts SET is_active = FALSE
        WHERE id = $1 AND telegram_id = $2 AND is_active = TRUE`,
