@@ -519,6 +519,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
     assert.equal(health.dbShards.shardingEnabled, false);
+    assert.equal(health.dbShards.ruCircuitOpen, false);
     assert.equal(health.service, 'piligrim-flights-backend');
     assert.deepEqual(health.providers, ['aviasales']);
     assert.equal(health.travelpayoutsMode, 'mock');

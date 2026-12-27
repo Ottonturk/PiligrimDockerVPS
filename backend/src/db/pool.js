@@ -4,9 +4,57 @@ const { Pool } = pg;
 const dbUrl = (process.env.DATABASE_URL || '').trim();
 const dbUrlRu = (process.env.DATABASE_URL_RU || '').trim();
 
-export const pool = dbUrl ? new Pool({ connectionString: dbUrl }) : null;
+export const pool = dbUrl
+  ? new Pool({
+      connectionString: dbUrl,
+      connectionTimeoutMillis: 4000,
+      query_timeout: 8000,
+      idleTimeoutMillis: 30000,
+    })
+  : null;
+
 export const ruPool =
-  dbUrlRu && dbUrlRu !== dbUrl ? new Pool({ connectionString: dbUrlRu }) : null;
+  dbUrlRu && dbUrlRu !== dbUrl
+    ? new Pool({
+        connectionString: dbUrlRu,
+        connectionTimeoutMillis: 2500,
+        query_timeout: 4000,
+        idleTimeoutMillis: 30000,
+      })
+    : null;
+
+const RU_CIRCUIT_COOLDOWN_MS = 30_000;
+let ruCircuitOpenUntil = 0;
+
+export function isRuPoolAvailable(nowMs = Date.now()) {
+  return Boolean(ruPool) && nowMs >= ruCircuitOpenUntil;
+}
+
+export function markRuPoolFailure(err, nowMs = Date.now()) {
+  if (!ruPool) return;
+  const wasAvailable = nowMs >= ruCircuitOpenUntil;
+  ruCircuitOpenUntil = nowMs + RU_CIRCUIT_COOLDOWN_MS;
+  if (wasAvailable) {
+    console.warn(
+      JSON.stringify({
+        ts: new Date(nowMs).toISOString(),
+        level: 'warn',
+        component: 'db-ru-shard',
+        event: 'circuit_open',
+        cooldownMs: RU_CIRCUIT_COOLDOWN_MS,
+        error: err?.message || 'RU shard unreachable',
+      })
+    );
+  }
+}
+
+export function markRuPoolSuccess() {
+  ruCircuitOpenUntil = 0;
+}
+
+export function resetRuCircuitForTest() {
+  ruCircuitOpenUntil = 0;
+}
 
 export function isShardingEnabled() {
   return Boolean(pool && ruPool);
@@ -101,28 +149,32 @@ export async function initDb() {
   }
 }
 
-async function pingPool(targetPool) {
+async function pingPool(targetPool, isRu = false) {
   if (!targetPool) return false;
   try {
     const res = await targetPool.query('SELECT 1 AS ok');
-    return res.rows[0]?.ok === 1;
-  } catch {
+    const ok = res.rows[0]?.ok === 1;
+    if (isRu && ok) markRuPoolSuccess();
+    return ok;
+  } catch (err) {
+    if (isRu) markRuPoolFailure(err);
     return false;
   }
 }
 
 export async function checkDb() {
-  return pingPool(pool);
+  return pingPool(pool, false);
 }
 
 export async function checkDbShards() {
   const [globalOk, ruOk] = await Promise.all([
-    pingPool(pool),
-    ruPool ? pingPool(ruPool) : Promise.resolve(null),
+    pingPool(pool, false),
+    ruPool ? pingPool(ruPool, true) : Promise.resolve(null),
   ]);
   return {
     shardingEnabled: isShardingEnabled(),
     global: globalOk,
     ru: ruOk,
+    ruCircuitOpen: Boolean(ruPool) && !isRuPoolAvailable(),
   };
 }
