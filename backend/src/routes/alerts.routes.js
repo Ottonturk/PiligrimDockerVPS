@@ -102,6 +102,9 @@ router.get('/', async (req, res) => {
     const items = await listUserAlerts(auth.telegramId, hints);
     return res.json({ total: items.length, items });
   } catch (err) {
+    if (err.status === 503) {
+      return res.status(503).json({ error: err.message, code: err.code });
+    }
     console.error('List alerts error:', err);
     return res.status(500).json({ error: 'Не удалось загрузить список подписок.' });
   }
@@ -143,8 +146,8 @@ router.post('/', async (req, res) => {
     });
     return res.status(updated ? 200 : 201).json({ updated, alert });
   } catch (err) {
-    if (err.status === 400) {
-      return res.status(400).json({ error: err.message });
+    if (err.status === 400 || err.status === 503) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
     }
     console.error('Create alert error:', err);
     return res.status(500).json({ error: 'Не удалось сохранить подписку.' });
@@ -172,6 +175,9 @@ router.delete('/:id', async (req, res) => {
     }
     return res.json({ deleted: true, id: alertId });
   } catch (err) {
+    if (err.status === 503) {
+      return res.status(503).json({ error: err.message, code: err.code });
+    }
     console.error('Delete alert error:', err);
     return res.status(500).json({ error: 'Не удалось удалить подписку.' });
   }

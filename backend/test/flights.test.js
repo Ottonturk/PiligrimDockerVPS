@@ -9,7 +9,9 @@ import {
   getRequestResidencyHint,
   normalizeShard,
   resolveInitialShard,
+  selectShardPool,
 } from '../src/db/dbRouter.js';
+import { isStrictRuLocalizationEnabled } from '../src/db/pool.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
   buildAviasalesAffiliateUrl,
@@ -484,6 +486,23 @@ test('dbRouter resolves RU vs GLOBAL residency shards deterministically without 
   assert.equal(hint.language, 'en');
   assert.equal(hint.edgeRegion, SHARD_RU);
   assert.equal(resolveInitialShard(hint), SHARD_GLOBAL);
+
+  // Строгий режим 152-ФЗ (STRICT_RU_LOCALIZATION): RU-шард НИКОГДА не откатывается на US-БД при аварии
+  const fakeGlobal = { name: 'us-global' };
+  const fakeRu = { name: 'msk-ru' };
+  assert.equal(isStrictRuLocalizationEnabled({}), true);
+  assert.equal(isStrictRuLocalizationEnabled({ STRICT_RU_LOCALIZATION: 'false' }), false);
+
+  // Оба шарда живы
+  assert.equal(selectShardPool(SHARD_RU, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: true, strictRu: true }), fakeRu);
+  assert.equal(selectShardPool(SHARD_GLOBAL, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: true, strictRu: true }), fakeGlobal);
+
+  // RU-шард упал при strictRu=true -> возвращает null (никакой записи RU-ПД в США!), GLOBAL продолжает работать
+  assert.equal(selectShardPool(SHARD_RU, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: false, strictRu: true }), null);
+  assert.equal(selectShardPool(SHARD_GLOBAL, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: false, strictRu: true }), fakeGlobal);
+
+  // При явном strictRu=false разрешается fallback на globalDb
+  assert.equal(selectShardPool(SHARD_RU, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: false, strictRu: false }), fakeGlobal);
 });
 
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
@@ -519,6 +538,7 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     const health = await healthRes.json();
     assert.equal(health.status, 'ok');
     assert.equal(health.dbShards.shardingEnabled, false);
+    assert.equal(health.dbShards.strictRuLocalization, true);
     assert.equal(health.dbShards.ruCircuitOpen, false);
     assert.equal(health.service, 'piligrim-flights-backend');
     assert.deepEqual(health.providers, ['aviasales']);

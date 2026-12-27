@@ -60,6 +60,25 @@ export function isShardingEnabled() {
   return Boolean(pool && ruPool);
 }
 
+/**
+ * Строгий режим 152-ФЗ (по умолчанию включён при активном RU-шарде):
+ * при временной недоступности московской БД (ruPool) ПД российских пользователей
+ * НИКОГДА не записываются в американскую БД (pool) — возвращается вежливый HTTP 503,
+ * а поиск билетов, календарь и редиректы /go/:token продолжают работать на 100%.
+ */
+export function isStrictRuLocalizationEnabled(env = process.env) {
+  return String(env.STRICT_RU_LOCALIZATION ?? 'true').trim().toLowerCase() !== 'false';
+}
+
+export function createRuShardUnavailableError() {
+  const err = new Error(
+    'Сервис хранения подписок РФ временно на обслуживании, попробуйте через пару минут (поиск билетов работает в обычном режиме).'
+  );
+  err.status = 503;
+  err.code = 'RU_SHARD_UNAVAILABLE';
+  return err;
+}
+
 export const SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS users (
     telegram_id BIGINT PRIMARY KEY,
@@ -173,6 +192,7 @@ export async function checkDbShards() {
   ]);
   return {
     shardingEnabled: isShardingEnabled(),
+    strictRuLocalization: isStrictRuLocalizationEnabled(),
     global: globalOk,
     ru: ruOk,
     ruCircuitOpen: Boolean(ruPool) && !isRuPoolAvailable(),

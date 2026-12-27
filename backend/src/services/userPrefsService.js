@@ -1,5 +1,5 @@
 import { pool } from '../db/pool.js';
-import { resolveUserShard } from '../db/dbRouter.js';
+import { requireUserShard, resolveUserShard } from '../db/dbRouter.js';
 
 const memoryLanguages = new Map();
 
@@ -20,6 +20,7 @@ export async function getUserLanguage(telegramId) {
 
   if (pool) {
     const { pool: targetPool } = await resolveUserShard(tgId);
+    if (!targetPool) return null;
     const { rows } = await targetPool.query(
       'SELECT language FROM users WHERE telegram_id = $1 LIMIT 1',
       [tgId]
@@ -38,7 +39,7 @@ export async function setUserLanguage(telegramId, language, username = null, hin
   }
 
   if (pool) {
-    const { shard, pool: targetPool } = await resolveUserShard(tgId, {
+    const { shard, pool: targetPool } = await requireUserShard(tgId, {
       ...hints,
       language: normalized,
     });

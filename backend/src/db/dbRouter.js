@@ -1,6 +1,8 @@
 import {
+  createRuShardUnavailableError,
   isRuPoolAvailable,
   isShardingEnabled,
+  isStrictRuLocalizationEnabled,
   markRuPoolFailure,
   markRuPoolSuccess,
   pool,
@@ -84,14 +86,31 @@ export function getRequestResidencyHint(req) {
   };
 }
 
-export function getPoolForShard(shard) {
-  if (!isShardingEnabled()) {
-    return pool;
+/**
+ * Чистый хелпер выбора пула с учётом строгого режима 152-ФЗ (тестируется напрямую).
+ */
+export function selectShardPool(
+  shard,
+  { globalDb, ruDb, ruAvailable = true, strictRu = true } = {}
+) {
+  const shardingOn = Boolean(globalDb && ruDb);
+  if (!shardingOn) {
+    return globalDb || null;
   }
   if (normalizeShard(shard) === SHARD_RU) {
-    return isRuPoolAvailable() ? ruPool : pool;
+    if (ruAvailable) return ruDb;
+    return strictRu ? null : globalDb;
   }
-  return pool;
+  return globalDb;
+}
+
+export function getPoolForShard(shard) {
+  return selectShardPool(shard, {
+    globalDb: pool,
+    ruDb: ruPool,
+    ruAvailable: isRuPoolAvailable(),
+    strictRu: isStrictRuLocalizationEnabled(),
+  });
 }
 
 export function getActiveShards() {
@@ -157,7 +176,11 @@ export async function resolveUserShard(telegramId, hints = {}) {
   try {
     const cached = normalizeShard(await redis.get(`shard:tg:${tgId}`));
     if (cached) {
-      return { shard: cached, pool: getPoolForShard(cached) };
+      const targetPool = getPoolForShard(cached);
+      if (cached === SHARD_RU && !targetPool) {
+        return { shard: SHARD_RU, pool: null, unavailable: true };
+      }
+      return { shard: cached, pool: targetPool, unavailable: false };
     }
   } catch {
     // продолжаем к проверке БД
@@ -166,18 +189,30 @@ export async function resolveUserShard(telegramId, hints = {}) {
   // 2. Проверяем наличие пользователя в RU-шарде (если доступен), затем в GLOBAL-шарде
   if (await userExistsInPool(ruPool, tgId, true)) {
     await setCachedUserShard(tgId, SHARD_RU);
-    return { shard: SHARD_RU, pool: ruPool };
+    return { shard: SHARD_RU, pool: ruPool, unavailable: false };
   }
   if (await userExistsInPool(pool, tgId, false)) {
     await setCachedUserShard(tgId, SHARD_GLOBAL);
-    return { shard: SHARD_GLOBAL, pool };
+    return { shard: SHARD_GLOBAL, pool, unavailable: false };
   }
 
   // 3. Новый пользователь — первичный сбор идёт в домашний шард по резидентству
   const initialShard = resolveInitialShard(hints);
   if (initialShard === SHARD_RU && !isRuPoolAvailable()) {
-    return { shard: SHARD_GLOBAL, pool, degraded: true };
+    if (isStrictRuLocalizationEnabled()) {
+      // Строгий 152-ФЗ: не записываем ПД гражданина РФ в американскую БД при сбое Москвы
+      return { shard: SHARD_RU, pool: null, unavailable: true };
+    }
+    return { shard: SHARD_GLOBAL, pool, degraded: true, unavailable: false };
   }
   await setCachedUserShard(tgId, initialShard);
-  return { shard: initialShard, pool: getPoolForShard(initialShard) };
+  return { shard: initialShard, pool: getPoolForShard(initialShard), unavailable: false };
+}
+
+export async function requireUserShard(telegramId, hints = {}) {
+  const resolved = await resolveUserShard(telegramId, hints);
+  if (resolved.unavailable || !resolved.pool) {
+    throw createRuShardUnavailableError();
+  }
+  return resolved;
 }
