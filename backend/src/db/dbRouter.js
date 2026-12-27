@@ -1,4 +1,11 @@
-import { isShardingEnabled, pool, ruPool } from './pool.js';
+import {
+  isRuPoolAvailable,
+  isShardingEnabled,
+  markRuPoolFailure,
+  markRuPoolSuccess,
+  pool,
+  ruPool,
+} from './pool.js';
 import { redis } from './redis.js';
 
 /**
@@ -81,7 +88,10 @@ export function getPoolForShard(shard) {
   if (!isShardingEnabled()) {
     return pool;
   }
-  return normalizeShard(shard) === SHARD_RU ? ruPool : pool;
+  if (normalizeShard(shard) === SHARD_RU) {
+    return isRuPoolAvailable() ? ruPool : pool;
+  }
+  return pool;
 }
 
 export function getActiveShards() {
@@ -89,10 +99,12 @@ export function getActiveShards() {
   if (!isShardingEnabled()) {
     return [{ shard: SHARD_GLOBAL, pool }];
   }
-  return [
-    { shard: SHARD_RU, pool: ruPool },
-    { shard: SHARD_GLOBAL, pool },
-  ];
+  const list = [];
+  if (isRuPoolAvailable()) {
+    list.push({ shard: SHARD_RU, pool: ruPool });
+  }
+  list.push({ shard: SHARD_GLOBAL, pool });
+  return list;
 }
 
 export async function setCachedUserShard(telegramId, shard) {
@@ -106,8 +118,9 @@ export async function setCachedUserShard(telegramId, shard) {
   }
 }
 
-async function userExistsInPool(targetPool, tgId) {
+async function userExistsInPool(targetPool, tgId, isRu = false) {
   if (!targetPool) return false;
+  if (isRu && !isRuPoolAvailable()) return false;
   try {
     const res = await targetPool.query(
       `SELECT 1 FROM users WHERE telegram_id = $1
@@ -116,8 +129,10 @@ async function userExistsInPool(targetPool, tgId) {
        LIMIT 1`,
       [tgId]
     );
+    if (isRu) markRuPoolSuccess();
     return res.rows.length > 0;
-  } catch {
+  } catch (err) {
+    if (isRu) markRuPoolFailure(err);
     return false;
   }
 }
@@ -125,6 +140,7 @@ async function userExistsInPool(targetPool, tgId) {
 /**
  * Находит существующий домашний шард пользователя или назначает его при первом обращении.
  * Гарантирует, что существующий пользователь никогда не будет продублирован во втором шарде.
+ * При временной недоступности RU-шарда (circuit breaker) быстро откатывается на pool без зависания.
  */
 export async function resolveUserShard(telegramId, hints = {}) {
   if (!isShardingEnabled()) {
@@ -147,18 +163,21 @@ export async function resolveUserShard(telegramId, hints = {}) {
     // продолжаем к проверке БД
   }
 
-  // 2. Проверяем наличие пользователя в RU-шарде, затем в GLOBAL-шарде
-  if (await userExistsInPool(ruPool, tgId)) {
+  // 2. Проверяем наличие пользователя в RU-шарде (если доступен), затем в GLOBAL-шарде
+  if (await userExistsInPool(ruPool, tgId, true)) {
     await setCachedUserShard(tgId, SHARD_RU);
     return { shard: SHARD_RU, pool: ruPool };
   }
-  if (await userExistsInPool(pool, tgId)) {
+  if (await userExistsInPool(pool, tgId, false)) {
     await setCachedUserShard(tgId, SHARD_GLOBAL);
     return { shard: SHARD_GLOBAL, pool };
   }
 
   // 3. Новый пользователь — первичный сбор идёт в домашний шард по резидентству
   const initialShard = resolveInitialShard(hints);
+  if (initialShard === SHARD_RU && !isRuPoolAvailable()) {
+    return { shard: SHARD_GLOBAL, pool, degraded: true };
+  }
   await setCachedUserShard(tgId, initialShard);
   return { shard: initialShard, pool: getPoolForShard(initialShard) };
 }
