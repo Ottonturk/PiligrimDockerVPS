@@ -10,6 +10,7 @@ services:
       - EDGE_TEST_DOMAIN=${EDGE_TEST_DOMAIN:-edge.piligrim.io}
     volumes:
       - ${EDGE_CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ./extra:/etc/caddy/extra:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

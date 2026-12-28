@@ -1,0 +1,21 @@
+# Ультралёгкий агент сбора логов для Origin VPS в США (38.180.136.10, 961 МБ RAM).
+# Потребляет ~35–50 МБ RAM (mem_limit: 96m) и отправляет логи backend/bot/frontend/proxy/failover
+# по шифрованному WireGuard-туннелю на московский Loki (10.10.0.1:3100).
+
+services:
+  promtail-us:
+    image: grafana/promtail:3.3.2
+    container_name: piligrim-promtail-us
+    restart: unless-stopped
+    mem_limit: 96m
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./promtail-us.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - promtail_us_pos:/tmp
+
+volumes:
+  promtail_us_pos:

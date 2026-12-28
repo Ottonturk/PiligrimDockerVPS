@@ -6,11 +6,8 @@
 	}
 }
 
-www.piligrim.io {
-	redir https://piligrim.io{uri} permanent
-}
-
-piligrim.io {
+# Общий набор маршрутов приложения (используется и на публичном :443, и на внутреннем Edge-порту :8443)
+(piligrim_routes) {
 	encode zstd gzip
 
 	# Безопасные заголовки без X-Frame-Options: DENY (чтобы не блокировать Telegram Mini App)
@@ -48,4 +45,19 @@ piligrim.io {
 	handle {
 		reverse_proxy frontend:3000
 	}
+}
+
+# Выделенный внутренний HTTPS-порт для московского Edge-прокси (194.58.90.227 -> 38.180.136.10:8443).
+# Использует локальный tls internal — не зависит от Let's Encrypt и полностью исключает 502 TLS-петли.
+:8443 {
+	tls internal
+	import piligrim_routes
+}
+
+www.piligrim.io {
+	redir https://piligrim.io{uri} permanent
+}
+
+piligrim.io {
+	import piligrim_routes
 }

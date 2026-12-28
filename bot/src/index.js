@@ -15,6 +15,7 @@ import {
   getBotStrings,
   normalizeBotLang,
 } from './i18n.js';
+import { logBot } from './logger.js';
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const botHandle = `@${(process.env.BOT_USERNAME || 'PilgrimTravel_bot').replace(/^@/, '')}`;
@@ -55,10 +56,18 @@ async function runAlertsTick(bot) {
             reply_markup: kb,
           }
         )
-        .catch((err) => console.warn(`Alert notify failed for ${item.telegramId}:`, err.message));
+        .then(() => {
+          logBot('info', 'bot_alert_sent', {
+            lang,
+            origin: item.origin,
+            destination: item.destination,
+            bestPriceRub: item.bestPriceRub,
+          });
+        })
+        .catch((err) => logBot('warn', 'bot_alert_notify_failed', { error: err.message }));
     }
   } catch (err) {
-    console.warn('Background alerts tick skipped:', err.message);
+    logBot('warn', 'bot_alerts_tick_skipped', { error: err.message });
   }
 }
 
@@ -97,7 +106,7 @@ if (!token || token === 'your_token_here') {
   bot.on('message:text', handleTextSearch);
 
   bot.catch((err) => {
-    console.error('Bot error:', err.error || err);
+    logBot('error', 'bot_unhandled_error', { error: err?.error?.message || err?.message || String(err) });
   });
 
   // Регистрируем меню команд Telegram отдельно для EN (default) и RU

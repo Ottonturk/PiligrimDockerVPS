@@ -12,6 +12,7 @@ import {
   selectShardPool,
 } from '../src/db/dbRouter.js';
 import { isStrictRuLocalizationEnabled } from '../src/db/pool.js';
+import { sanitizeLogFields } from '../src/utils/logger.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
   buildAviasalesAffiliateUrl,
@@ -503,6 +504,21 @@ test('dbRouter resolves RU vs GLOBAL residency shards deterministically without 
 
   // При явном strictRu=false разрешается fallback на globalDb
   assert.equal(selectShardPool(SHARD_RU, { globalDb: fakeGlobal, ruDb: fakeRu, ruAvailable: false, strictRu: false }), fakeGlobal);
+
+  // Логгер автоматически маскирует секреты и ПД (152-ФЗ)
+  const sanitized = sanitizeLogFields({
+    origin: 'MOW',
+    destination: 'TYO',
+    token: 'secret_abc',
+    botToken: '123:xyz',
+    username: 'ivan_petrov',
+    initData: 'auth_date=1&hash=abc',
+  });
+  assert.equal(sanitized.origin, 'MOW');
+  assert.equal(sanitized.token, '[REDACTED]');
+  assert.equal(sanitized.botToken, '[REDACTED]');
+  assert.equal(sanitized.username, '[REDACTED]');
+  assert.equal(sanitized.initData, '[REDACTED]');
 });
 
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {

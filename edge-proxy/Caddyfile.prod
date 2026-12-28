@@ -49,3 +49,6 @@ piligrim.io {
 		reverse_proxy edge-nginx:8080
 	}
 }
+
+# Опциональные дополнительные конфиги (например, logs.piligrim.io для Grafana — подключается после создания DNS A-записи)
+import /etc/caddy/extra/*.caddy

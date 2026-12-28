@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
+import { logger } from '../utils/logger.js';
 import { getRequestResidencyHint, resolveUserShard } from '../db/dbRouter.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../services/searchAggregator.js';
 import { buildLiveSearchFallback } from '../adapters/travelpayoutsAdapter.js';
@@ -238,6 +239,7 @@ router.post('/', rateLimiter, async (req, res) => {
   }
 
   upsertTelegramUser(req.actor, params.paymentRegion, req);
+  const searchStartedAt = Date.now();
 
   try {
     const bypassCache = await allowCacheBypass(req.actor, params.refresh);
@@ -287,6 +289,15 @@ router.post('/', rateLimiter, async (req, res) => {
         adults: params.adults,
       }),
     ]);
+
+    logger.info('flight_search', {
+      origin: params.origin,
+      destination: params.destination,
+      hasReturn: Boolean(params.returnDate),
+      resultsCount: total,
+      durationMs: Date.now() - searchStartedAt,
+      userSource: req.actor?.source || 'web',
+    });
 
     return res.json({
       query: {

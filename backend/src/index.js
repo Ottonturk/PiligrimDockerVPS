@@ -13,12 +13,14 @@ import alertsRoutes from './routes/alerts.routes.js';
 import ratesRoutes from './routes/rates.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import goRoutes from './routes/go.routes.js';
+import { httpAccessLogger, logger } from './utils/logger.js';
 
 const app = express();
 const PORT = config.port;
 
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '256kb' }));
+app.use(httpAccessLogger);
 
 // Поисковики не должны индексировать JSON API
 app.use('/api', (_req, res, next) => {
@@ -146,5 +148,5 @@ await initDb();
 await connectRedis();
 warmReferenceDirectories();
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Piligrim Flights backend listening on port ${PORT}`);
+  logger.info('server_started', { port: PORT, providers: getEnabledProviderKeys() });
 });
