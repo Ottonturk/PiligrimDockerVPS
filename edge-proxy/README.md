@@ -1,6 +1,9 @@
-# Piligrim CIS Edge Proxy (Москва Reg.cloud `194.58.90.227` → Origin США `38.180.136.10`)
+# Piligrim CIS Edge Proxy (Москва Reg.cloud `194.58.90.227` → Origin США `38.180.136.10:8443`)
 
-Кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Москве (`msk-reg-1`, чистый российский RIPE IPv4 REG.RU, `protocols h1 h2`), кэширует статику `/_next/static/*` (30д), динамические OpenGraph-превью `/og?...` (24ч) и публичные SEO-страницы на RU и EN (`/`, `/en`, `/flights`, `/flights/[slug]`, `/en/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/analytics`, `/terms`, `robots.txt`, `sitemap.xml`) на диске, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`, `/en/search`, `/en/alerts`) пробрасывает по прогретому `keepalive`-соединению к origin `38.180.136.10` с передачей реального IP пользователя (`X-Forwarded-For`).
+Кэширующий Edge-прокси (Вариант B): терминирует HTTPS в Москве (`msk-reg-1`, чистый российский RIPE IPv4 REG.RU, `protocols h1 h2`), кэширует статику `/_next/static/*` (30д), динамические OpenGraph-превью `/og?...` (24ч) и публичные SEO-страницы на RU и EN (`/`, `/en`, `/flights`, `/flights/[slug]`, `/en/flights/[slug]`, `/about`, `/contacts`, `/privacy`, `/analytics`, `/terms`, `robots.txt`, `sitemap.xml`) на диске, пишет структурированные JSON access-логи в Loki, а динамику (`/api/*`, SSE `/api/v1/search/stream`, `/go/*`, `/search`, `/alerts`, `/en/search`, `/en/alerts`) пробрасывает по прогретому `keepalive`-соединению к внутреннему порту origin **`38.180.136.10:8443`** (`tls internal`) с передачей реального IP пользователя (`X-Forwarded-For`).
+
+> **Почему upstream работает через порт `:8443` (`tls internal`), а не `:443`?**
+> Пока DNS `piligrim.io` указывает на московский Edge (`194.58.90.227`), Caddy на Origin (`38.180.136.10`) не может проходить Let's Encrypt HTTP-01 challenge напрямую. Выделенный порт `:8443` с `tls internal` полностью исключает 502 / `SSL alert 80` при перезапуске Origin или сбросе volume `caddy_data`. Дополнительные внутренние домены (например, `logs.piligrim.io` для Grafana) подключаются через файлы `edge-proxy/extra/*.caddy` (в `.gitignore`).
 
 ---
 
@@ -143,4 +146,9 @@ docker compose up -d --force-recreate edge-nginx
 ```
 
 ### Быстрый откат (1 минута)
-В панели **reg.ru** верните `A`-записи `@` и `www` обратно на **`38.180.136.10`** — origin VPS продолжает работать 24/7 со всеми данными.
+В панели **reg.ru** верните `A`-записи `@` и `www` обратно на **`38.180.136.10`** — origin VPS продолжает работать 24/7 на порту `:443` со всеми данными (при возврате DNS Let's Encrypt на Origin автоматически обновит сертификат).
+
+### Связанные инструкции
+- RU-шард PostgreSQL + WireGuard: [WIREGUARD_RU_DB.md](./WIREGUARD_RU_DB.md)
+- Централизованные логи Grafana + Loki: [../ops/monitoring/README.md](../ops/monitoring/README.md)
+- Мониторинг Edge и DNS-failover: [../ops/edge-failover/README.md](../ops/edge-failover/README.md)
