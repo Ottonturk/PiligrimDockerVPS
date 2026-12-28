@@ -1,0 +1,71 @@
+# Центральный стек логов и мониторинга (Grafana + Loki + Promtail) на Москве (194.58.90.227).
+# Суммарное потребление: ~300–400 МБ RAM (жёсткие mem_limit), retention 14 дней.
+# БЕЗОПАСНОСТЬ:
+#   - Порт Loki (3100) привязан СТРОГО к приватному WireGuard IP (10.10.0.1) — закрыт из интернета!
+#   - Grafana доступна локально и через edge-caddy по HTTPS (https://logs.piligrim.io с паролем).
+
+services:
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: piligrim-loki
+    restart: unless-stopped
+    mem_limit: 256m
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "${WG_MOSCOW_IP:-10.10.0.1}:3100:3100"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    container_name: piligrim-grafana
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+      - GF_SERVER_ROOT_URL=https://${LOGS_DOMAIN:-logs.piligrim.io}
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - loki
+    networks:
+      - monitoring
+      - edge_net
+
+  promtail-moscow:
+    image: grafana/promtail:3.3.2
+    container_name: piligrim-promtail-moscow
+    restart: unless-stopped
+    mem_limit: 96m
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./promtail-moscow.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail_msk_pos:/tmp
+    depends_on:
+      - loki
+    networks:
+      - monitoring
+
+volumes:
+  loki_data:
+  grafana_data:
+  promtail_msk_pos:
+
+networks:
+  monitoring:
+    driver: bridge
+  edge_net:
+    external: true
+    name: edge-proxy_default

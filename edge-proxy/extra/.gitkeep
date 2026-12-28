@@ -1,0 +1,2 @@
+# Положите сюда дополнительные .caddy-файлы (например, logs.caddy из ops/monitoring/README.md)
+# и выполните docker compose restart edge-caddy

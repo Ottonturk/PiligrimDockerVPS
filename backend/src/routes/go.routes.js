@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { config } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { pool } from '../db/pool.js';
+import { logger } from '../utils/logger.js';
 import {
   getPoolForShard,
   getRequestResidencyHint,
@@ -96,8 +97,17 @@ router.get('/:token', async (req, res) => {
           ]
         );
       };
-      writeClick().catch((e) => console.error('Click log error:', e.message));
+      writeClick().catch((e) => logger.error('click_log_error', { error: e.message }));
     }
+
+    logger.info('partner_clickout', {
+      marketplace: payload.marketplace,
+      origin: payload.origin || null,
+      destination: payload.destination || null,
+      currency: payload.currency || 'RUB',
+      priceRub: payload.priceRub ?? null,
+      userSource: payload.userSource || 'web',
+    });
 
     return res.redirect(302, safeUrl);
   } catch (err) {

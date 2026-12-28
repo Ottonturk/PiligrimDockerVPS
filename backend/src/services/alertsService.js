@@ -12,6 +12,7 @@ import { aggregateFlightSearch } from './searchAggregator.js';
 import { getLiveFxRates } from './currencyService.js';
 import { rankFlights } from './rankingService.js';
 import { getUserLanguage } from './userPrefsService.js';
+import { logger } from '../utils/logger.js';
 
 const MAX_ALERTS_PER_USER = 10;
 const NOTIFY_COOLDOWN_HOURS = 12;
@@ -377,6 +378,13 @@ export async function checkDueAlerts({ limit = 25 } = {}) {
           flightNumber: firstSeg?.flightNumber || '',
           maxStops: bestFlight.maxStops,
           redirectUrl: `${domain}/go/${token}`,
+        });
+        logger.info('alert_triggered', {
+          shard: alert.shard,
+          origin: alert.origin,
+          destination: alert.destination,
+          bestPriceRub,
+          targetPriceRub: alert.targetPriceRub,
         });
       }
     }
