@@ -3,6 +3,7 @@ import {
   handleAlertCommand,
   handleAlertsCommand,
   handleCallback,
+  handleDeleteMeCommand,
   handleLangCommand,
   handleStart,
   handleStats,
@@ -92,6 +93,8 @@ if (!token || token === 'your_token_here') {
         paymentRegion: '',
         lastBestPriceRub: null,
         awaitingAlertPrice: false,
+        consented: false,
+        pendingAlert: null,
         cachedAlerts: [],
       }),
     })
@@ -101,6 +104,7 @@ if (!token || token === 'your_token_here') {
   bot.command('lang', handleLangCommand);
   bot.command('alerts', handleAlertsCommand);
   bot.command('alert', handleAlertCommand);
+  bot.command('delete_me', handleDeleteMeCommand);
   bot.command('stats', handleStats);
   bot.on('callback_query:data', handleCallback);
   bot.on('message:text', handleTextSearch);
@@ -116,6 +120,7 @@ if (!token || token === 'your_token_here') {
       { command: 'alerts', description: 'My price drop alerts' },
       { command: 'alert', description: 'Create alert: /alert MOW IST 2026-07-15 15000' },
       { command: 'lang', description: 'Switch language (RU / EN)' },
+      { command: 'delete_me', description: 'Erase my personal data' },
       { command: 'stats', description: 'Service statistics (admin)' },
     ])
     .catch((err) => console.warn('setMyCommands (default/en) warning:', err.message));
@@ -127,6 +132,7 @@ if (!token || token === 'your_token_here') {
         { command: 'alerts', description: 'Личный кабинет подписок на цены' },
         { command: 'alert', description: 'Создать подписку: /alert MOW IST 2026-07-15 15000' },
         { command: 'lang', description: 'Переключить язык (RU / EN)' },
+        { command: 'delete_me', description: 'Удалить мои персональные данные (152-ФЗ)' },
         { command: 'stats', description: 'Статистика сервиса (для админа)' },
       ],
       { language_code: 'ru' }

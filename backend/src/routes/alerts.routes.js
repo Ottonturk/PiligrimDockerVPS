@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import {
   checkDueAlerts,
@@ -6,7 +5,10 @@ import {
   deleteUserAlert,
   listUserAlerts,
 } from '../services/alertsService.js';
-import { verifyTelegramInitData } from '../utils/telegramAuth.js';
+import {
+  isAuthorizedInternalCall,
+  resolveAuthorizedTelegramUser,
+} from '../utils/requestAuth.js';
 import { getRequestResidencyHint } from '../db/dbRouter.js';
 
 const router = Router();
@@ -18,74 +20,6 @@ function isValidIsoDate(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-}
-
-function safeTokenEqual(a, b) {
-  const bufA = Buffer.from(String(a || ''));
-  const bufB = Buffer.from(String(b || ''));
-  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function getHeaderTelegramUserId(req) {
-  const raw = String(req.header('X-Telegram-User-Id') || '').trim();
-  return /^\d+$/.test(raw) ? Number(raw) : null;
-}
-
-function isAuthorizedInternalCall(req) {
-  const expectedToken = (process.env.INTERNAL_API_SECRET || process.env.TELEGRAM_BOT_TOKEN || '').trim();
-  const providedToken = String(req.header('X-Internal-Token') || '').trim();
-
-  if (expectedToken && providedToken && safeTokenEqual(expectedToken, providedToken)) {
-    return true;
-  }
-
-  if (!expectedToken && process.env.NODE_ENV === 'test' && req.header('X-Internal-Service') === 'bot') {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Авторизация для операций с подписками (/api/v1/alerts):
- * 1) Запросы от нашего Telegram-бота (сервер-сервер): X-Internal-Token + X-Telegram-User-Id.
- * 2) Запросы из Telegram Mini App (клиент): криптографическая проверка X-Telegram-Init-Data (HMAC-SHA256).
- * Анонимные запросы с произвольным X-Telegram-User-Id отклоняются с 401 Unauthorized.
- */
-function resolveAuthorizedTelegramUser(req) {
-  if (isAuthorizedInternalCall(req)) {
-    const telegramId = getHeaderTelegramUserId(req);
-    if (!telegramId) {
-      return { ok: false, status: 400, error: 'Требуется заголовок X-Telegram-User-Id.' };
-    }
-    return { ok: true, telegramId, authMode: 'internal' };
-  }
-
-  const initData = String(req.header('X-Telegram-Init-Data') || '').trim();
-  if (initData) {
-    const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-    const verified = verifyTelegramInitData(initData, botToken);
-    if (!verified.ok) {
-      const msg =
-        verified.reason === 'init_data_expired'
-          ? 'Сессия Telegram Mini App устарела. Закройте и откройте приложение заново.'
-          : 'Не удалось подтвердить подпись Telegram Mini App.';
-      return { ok: false, status: 401, error: msg };
-    }
-    return {
-      ok: true,
-      telegramId: verified.telegramId,
-      language: verified.user?.language_code || null,
-      authMode: 'tma',
-    };
-  }
-
-  return {
-    ok: false,
-    status: 401,
-    error: 'Требуется авторизация Telegram Mini App (X-Telegram-Init-Data).',
-  };
 }
 
 /**
@@ -142,6 +76,8 @@ router.post('/', async (req, res) => {
       destination,
       departureDate,
       targetPriceRub,
+      consentAccepted: Boolean(req.body?.consentAccepted),
+      consentVersion: req.body?.consentVersion,
       hints: { ...reqHint, language: auth.language || reqHint.language },
     });
     return res.status(updated ? 200 : 201).json({ updated, alert });

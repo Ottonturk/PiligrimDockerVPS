@@ -86,6 +86,8 @@ export const SCHEMA_SQL = `
     region VARCHAR(10) DEFAULT 'RU',
     language VARCHAR(8) DEFAULT 'ru',
     data_residency VARCHAR(10) DEFAULT 'RU',
+    consent_accepted_at TIMESTAMP WITH TIME ZONE,
+    consent_version VARCHAR(32),
     default_sort VARCHAR(32) DEFAULT 'smart_score',
     only_official BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -94,6 +96,8 @@ export const SCHEMA_SQL = `
   ALTER TABLE users ADD COLUMN IF NOT EXISTS region VARCHAR(10) DEFAULT 'RU';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(8) DEFAULT 'ru';
   ALTER TABLE users ADD COLUMN IF NOT EXISTS data_residency VARCHAR(10) DEFAULT 'RU';
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS consent_accepted_at TIMESTAMP WITH TIME ZONE;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS consent_version VARCHAR(32);
 
   CREATE TABLE IF NOT EXISTS partner_clicks (
     id SERIAL PRIMARY KEY,

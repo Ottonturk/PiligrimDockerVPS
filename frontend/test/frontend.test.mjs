@@ -413,4 +413,16 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
   assert.equal(getRouteVisualVariant('exotic'), 'exotic');
   assert.equal(getRouteVisualVariant('unknown'), 'popular');
   assert.equal(getRouteArtworkUrl('mow-tyo', 'asia'), null);
+
+  // 152-FZ operator details runtime configuration
+  const opSeo = getRuntimeSeoConfig({
+    DOMAIN_NAME: 'https://piligrim.io',
+    OPERATOR_NAME: 'Иванов Иван Иванович',
+    OPERATOR_INN: '7701 2345 6789',
+    PRIVACY_EMAIL: 'privacy@piligrim.io',
+  });
+  assert.equal(opSeo.operatorName, 'Иванов Иван Иванович');
+  assert.equal(opSeo.operatorInn, '770123456789');
+  assert.equal(opSeo.privacyEmail, 'privacy@piligrim.io');
+  assert.ok(opSeo.operatorStatus.includes('налога на профессиональный доход'));
 });

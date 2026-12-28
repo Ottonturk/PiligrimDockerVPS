@@ -116,6 +116,11 @@ export const BOT_STRINGS = {
       newAlert: '➕ Новая подписка',
       refresh: '🔄 Обновить',
       goToTicket: '✈ Перейти к билету',
+      acceptConsent: '✅ Принимаю согласие (152-ФЗ)',
+      declineConsent: '❌ Отказаться',
+      deleteMyData: '🧹 Удалить мои данные (152-ФЗ)',
+      confirmDeleteData: '🗑 Да, удалить все мои данные',
+      cancelDelete: '↩️ Отмена',
     },
     homeTitle: (handle) => `✈ <b>${handle} — поиск и сравнение авиабилетов</b>`,
     homeBody:
@@ -212,6 +217,30 @@ export const BOT_STRINGS = {
       `🛫 ${airline || 'Авиакомпания'} (${flightNumber || 'рейс'}) · ${stopsText}\n` +
       `💵 Найдено за <b>${priceText}</b> (ваша цель: до ${targetText})\n\n` +
       `<i>Переход ведёт на сайт партнёра без комиссии.</i>`,
+    homePrivacyFooter: (privacyUrl, consentUrl) =>
+      `\n\n<i>🔒 <a href="${privacyUrl}">Политика ПД (152-ФЗ)</a> · <a href="${consentUrl}">Согласие на обработку ПД</a> · /delete_me — удалить данные</i>`,
+    consentPrompt: (privacyUrl, consentUrl) =>
+      `🔒 <b>Согласие на обработку персональных данных (152-ФЗ)</b>\n\n` +
+      `Чтобы сохранять подписки и присылать уведомления о снижении цен, нам нужно сохранить ваш технический <b>Telegram ID</b> и параметры подписок (данные пользователей РФ хранятся в БД в Москве; имя пользователя и телефон не сохраняются).\n\n` +
+      `📄 <a href="${consentUrl}">Текст согласия на обработку ПД</a>\n` +
+      `📄 <a href="${privacyUrl}">Политика обработки персональных данных</a>\n\n` +
+      `Нажмите кнопку ниже, чтобы подтвердить согласие. Отозвать согласие и удалить все данные можно в любой момент командой /delete_me.`,
+    consentAccepted: '✅ Согласие зафиксировано. Теперь вы можете создавать подписки на цены.',
+    consentDeclined:
+      'Хорошо — мы не сохраняем ваш профиль и подписки. Поиск авиабилетов в чате остаётся доступен без сохранения данных.',
+    cbConsentAccepted: 'Согласие подтверждено',
+    cbConsentDeclined: 'Согласие не дано',
+    deleteMePrompt:
+      `🧹 <b>Удаление персональных данных (152-ФЗ)</b>\n\n` +
+      `При подтверждении будут безвозвратно удалены:\n` +
+      `• ваш профиль (Telegram ID и настройки языка);\n` +
+      `• все активные подписки на цены;\n` +
+      `• история лимитов запросов.\n\n` +
+      `Вы уверены, что хотите удалить все данные?`,
+    deleteMeDone: (alertsDeleted) =>
+      `✅ Все ваши персональные данные удалены из базы данных (удалено подписок: <b>${alertsDeleted}</b>).\n\n` +
+      `Вы по-прежнему можете искать авиабилеты без сохранения профиля.`,
+    cbDataDeleted: 'Все данные удалены',
     statsTitle: (handle) => `📈 <b>Статистика ${handle}</b>`,
     statsUsers: '👥 Пользователей:',
     statsAlerts: '🔔 Активных подписок:',
@@ -264,6 +293,11 @@ export const BOT_STRINGS = {
       newAlert: '➕ New alert',
       refresh: '🔄 Refresh',
       goToTicket: '✈ View ticket',
+      acceptConsent: '✅ I consent to data processing',
+      declineConsent: '❌ Decline',
+      deleteMyData: '🧹 Erase my personal data',
+      confirmDeleteData: '🗑 Yes, delete all my data',
+      cancelDelete: '↩️ Cancel',
     },
     homeTitle: (handle) => `✈ <b>${handle} — flight search &amp; fare comparison</b>`,
     homeBody:
@@ -360,6 +394,30 @@ export const BOT_STRINGS = {
       `🛫 ${airline || 'Airline'} (${flightNumber || 'flight'}) · ${stopsText}\n` +
       `💵 Found for <b>${priceText}</b> (your target: up to ${targetText})\n\n` +
       `<i>The link opens our authorised partner website with no commission.</i>`,
+    homePrivacyFooter: (privacyUrl, consentUrl) =>
+      `\n\n<i>🔒 <a href="${privacyUrl}">Privacy Policy</a> · <a href="${consentUrl}">Data Consent</a> · /delete_me to erase data</i>`,
+    consentPrompt: (privacyUrl, consentUrl) =>
+      `🔒 <b>Personal Data Processing Consent</b>\n\n` +
+      `To save price alerts and send fare drop notifications, we need to store your technical <b>Telegram ID</b> and alert routes (we do not store your username, phone number, or payment details).\n\n` +
+      `📄 <a href="${consentUrl}">Data Processing Consent</a>\n` +
+      `📄 <a href="${privacyUrl}">Privacy Policy</a>\n\n` +
+      `Tap below to confirm your consent. You can withdraw consent and erase all your data at any time via /delete_me.`,
+    consentAccepted: '✅ Consent recorded. You can now save price drop alerts.',
+    consentDeclined:
+      'Understood — we will not store your profile or alerts. You can still search for flights directly in chat without saving data.',
+    cbConsentAccepted: 'Consent confirmed',
+    cbConsentDeclined: 'Consent declined',
+    deleteMePrompt:
+      `🧹 <b>Erase Personal Data</b>\n\n` +
+      `Confirming will permanently delete:\n` +
+      `• your profile (Telegram ID &amp; language preference);\n` +
+      `• all active price drop alerts;\n` +
+      `• your daily request quota counters.\n\n` +
+      `Are you sure you want to delete all your data?`,
+    deleteMeDone: (alertsDeleted) =>
+      `✅ All of your personal data have been permanently deleted (alerts removed: <b>${alertsDeleted}</b>).\n\n` +
+      `You can still search for flights at any time without storing a profile.`,
+    cbDataDeleted: 'Personal data erased',
     statsTitle: (handle) => `📈 <b>Statistics for ${handle}</b>`,
     statsUsers: '👥 Users:',
     statsAlerts: '🔔 Active price alerts:',

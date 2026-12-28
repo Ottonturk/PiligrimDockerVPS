@@ -125,6 +125,25 @@ export function buildAlertsCabinetKeyboard(alerts = [], lang = 'ru') {
     .text(t.buttons.refresh, 'alerts:cabinet')
     .row();
 
+  kb.text(t.buttons.deleteMyData, 'privacy:delete_ask').row();
   kb.text(t.buttons.mainMenu, 'go:home');
   return kb;
+}
+
+export function buildConsentKeyboard(lang = 'ru') {
+  const loc = normalizeBotLang(lang);
+  const t = getBotStrings(loc);
+  return new InlineKeyboard()
+    .text(t.buttons.acceptConsent, 'consent:accept')
+    .row()
+    .text(t.buttons.declineConsent, 'consent:decline');
+}
+
+export function buildDeleteConfirmKeyboard(lang = 'ru') {
+  const loc = normalizeBotLang(lang);
+  const t = getBotStrings(loc);
+  return new InlineKeyboard()
+    .text(t.buttons.confirmDeleteData, 'privacy:delete_confirm')
+    .row()
+    .text(t.buttons.cancelDelete, 'go:home');
 }

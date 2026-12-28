@@ -30,6 +30,8 @@ export default function PriceAlertWidget({
   const [saving, setSaving] = useState(false);
   const [savedAlert, setSavedAlert] = useState(null);
   const [error, setError] = useState('');
+  const [alreadyConsented, setAlreadyConsented] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
 
   useEffect(() => {
     setSavedAlert(null);
@@ -37,6 +39,25 @@ export default function PriceAlertWidget({
     setUserEdited(false);
     setPriceInput(String(suggestTargetPriceRub(bestPriceRub)));
   }, [origin, destination, departureDate]);
+
+  useEffect(() => {
+    if (!expanded || !hasVerifiedInitData || !initData || alreadyConsented) return;
+    let active = true;
+    fetch('/api/v1/users/consent', {
+      headers: { 'X-Telegram-Init-Data': initData },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.consented) {
+          setAlreadyConsented(true);
+          setConsentChecked(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [expanded, hasVerifiedInitData, initData, alreadyConsented]);
 
   useEffect(() => {
     if (!userEdited && bestPriceRub) {
@@ -66,6 +87,11 @@ export default function PriceAlertWidget({
       return;
     }
 
+    if (!alreadyConsented && !consentChecked) {
+      setError(dict.errConsentRequired);
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch('/api/v1/alerts', {
@@ -79,6 +105,7 @@ export default function PriceAlertWidget({
           destination,
           departureDate,
           targetPriceRub: parsedPrice,
+          consentAccepted: true,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -87,6 +114,7 @@ export default function PriceAlertWidget({
         return;
       }
 
+      setAlreadyConsented(true);
       setSavedAlert(data.alert || { origin, destination, departureDate, targetPriceRub: parsedPrice });
       trackGoal('alert_created', {
         origin,
@@ -173,9 +201,29 @@ export default function PriceAlertWidget({
           </div>
 
           {hasVerifiedInitData ? (
-            <button type="submit" className="btn btn--primary" disabled={saving}>
-              {saving ? dict.widgetSaving : dict.widgetSaveTma}
-            </button>
+            <>
+              {!alreadyConsented && (
+                <label className="alert-consent-check" style={{ gridColumn: '1 / -1' }}>
+                  <input
+                    type="checkbox"
+                    checked={consentChecked}
+                    onChange={(e) => {
+                      setConsentChecked(e.target.checked);
+                      if (e.target.checked) setError('');
+                    }}
+                  />
+                  <span>
+                    {dict.consentCheckboxPrefix}{' '}
+                    <Link href={localizePath('/consent', locale)}>{dict.consentCheckboxLink}</Link>{' '}
+                    {dict.consentCheckboxSuffix}
+                    <Link href={localizePath('/privacy', locale)}>{dict.consentPrivacyLink}</Link>)
+                  </span>
+                </label>
+              )}
+              <button type="submit" className="btn btn--primary" disabled={saving}>
+                {saving ? dict.widgetSaving : dict.widgetSaveTma}
+              </button>
+            </>
           ) : (
             <a
               href={botDeepLink}

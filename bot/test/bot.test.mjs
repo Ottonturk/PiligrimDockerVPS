@@ -10,6 +10,8 @@ import {
 } from '../src/queryParser.js';
 import {
   buildAlertsCabinetKeyboard,
+  buildConsentKeyboard,
+  buildDeleteConfirmKeyboard,
   buildHomeKeyboard,
   buildLanguageKeyboard,
   buildSearchKeyboard,
@@ -184,4 +186,20 @@ test('bot i18n supports RU and British English, Mini App /en links, and localize
   const langButtons = langKb.inline_keyboard.flat();
   assert.ok(langButtons.some((b) => b.callback_data === 'lang:set:ru'));
   assert.ok(langButtons.some((b) => b.callback_data === 'lang:set:en' && b.text.includes('✅')));
+
+  // 152-FZ consent & /delete_me keyboards and strings
+  const consentKbRu = buildConsentKeyboard('ru');
+  const consentBtns = consentKbRu.inline_keyboard.flat();
+  assert.ok(consentBtns.some((b) => b.callback_data === 'consent:accept'));
+  assert.ok(consentBtns.some((b) => b.callback_data === 'consent:decline'));
+
+  const deleteKbEn = buildDeleteConfirmKeyboard('en');
+  const deleteBtns = deleteKbEn.inline_keyboard.flat();
+  assert.ok(deleteBtns.some((b) => b.callback_data === 'privacy:delete_confirm'));
+  assert.ok(deleteBtns.some((b) => b.callback_data === 'go:home'));
+
+  const cabinetKb = buildAlertsCabinetKeyboard([], 'ru');
+  assert.ok(cabinetKb.inline_keyboard.flat().some((b) => b.callback_data === 'privacy:delete_ask'));
+  assert.equal(localizeMiniAppUrl('https://piligrim.io', '/consent', 'en'), 'https://piligrim.io/en/consent');
+  assert.ok(getBotStrings('ru').consentPrompt('https://piligrim.io/privacy', 'https://piligrim.io/consent').includes('152-ФЗ'));
 });

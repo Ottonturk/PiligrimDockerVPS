@@ -6,6 +6,7 @@ import { connectRedis, redis } from './db/redis.js';
 import { getEnabledProviderKeys } from './services/searchAggregator.js';
 import { isTravelpayoutsMockMode } from './adapters/travelpayoutsAdapter.js';
 import { getDirectoryStats, warmReferenceDirectories } from './services/locationsService.js';
+import { purgeExpiredPersonalData } from './services/userPrefsService.js';
 import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
@@ -147,6 +148,15 @@ app.use('/go', goRoutes);
 await initDb();
 await connectRedis();
 warmReferenceDirectories();
+
+// Автоочистка данных с истёкшим сроком хранения (ч. 7 ст. 5 152-ФЗ): через 15с после старта и раз в 24ч
+setTimeout(() => {
+  purgeExpiredPersonalData().catch(() => {});
+}, 15_000).unref();
+setInterval(() => {
+  purgeExpiredPersonalData().catch(() => {});
+}, 24 * 3600_000).unref();
+
 app.listen(PORT, '0.0.0.0', () => {
   logger.info('server_started', { port: PORT, providers: getEnabledProviderKeys() });
 });

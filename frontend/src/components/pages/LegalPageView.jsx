@@ -31,11 +31,22 @@ const LEGAL_META = {
     path: '/privacy',
     ru: {
       title: 'Политика обработки персональных данных (152-ФЗ)',
-      description: `Политика обработки и защиты персональных данных пользователей сервиса ${SITE_CONFIG.brandName} в соответствии с 152-ФЗ.`,
+      description: `Политика обработки и защиты персональных данных пользователей сервиса ${SITE_CONFIG.brandName} в соответствии с 152-ФЗ (Редакция № 2).`,
     },
     en: {
       title: 'Privacy Policy',
       description: `How ${SITE_CONFIG.brandName} handles technical data and protects user privacy across the website and Telegram Mini App.`,
+    },
+  },
+  consent: {
+    path: '/consent',
+    ru: {
+      title: 'Согласие на обработку персональных данных (152-ФЗ)',
+      description: `Отдельное согласие субъекта персональных данных на обработку технических данных и Telegram ID в сервисе ${SITE_CONFIG.brandName} по ст. 9 152-ФЗ.`,
+    },
+    en: {
+      title: 'Personal Data Processing Consent',
+      description: `Standalone user consent for processing technical identifiers and fare drop notifications on ${SITE_CONFIG.brandName}.`,
     },
   },
   analytics: {
@@ -200,6 +211,13 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
   }
 
   if (pageKey === 'contacts') {
+    const operatorTitleRu = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatus})`
+      : `${seo.brandName} (${seo.operatorStatus})`;
+    const operatorTitleEn = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatusEn})`
+      : `${seo.brandName} (${seo.operatorStatusEn})`;
+
     return (
       <section className="section">
         <div className="container">
@@ -213,14 +231,39 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
                   touch.
                 </p>
 
-                <h2>How to reach us</h2>
+                <h2>Service Operator &amp; Data Controller</h2>
                 <ul>
                   <li>
-                    <strong>Email:</strong>{' '}
-                    <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>
+                    <strong>Operator:</strong> {operatorTitleEn}
+                  </li>
+                  {seo.operatorInn && (
+                    <li>
+                      <strong>Tax ID (INN):</strong> {seo.operatorInn}
+                    </li>
+                  )}
+                  <li>
+                    <strong>General &amp; Privacy Email:</strong>{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>
                   </li>
                   <li>
-                    <strong>Response time:</strong> typically within 1–2 working days.
+                    <strong>Response time:</strong> typically within 1–2 working days (for formal
+                    personal data requests — within 10 working days as required by law).
+                  </li>
+                </ul>
+
+                <h2>Legal &amp; Privacy Documents</h2>
+                <ul>
+                  <li>
+                    <Link href={localizePath('/privacy', 'en')}>Privacy Policy</Link>
+                  </li>
+                  <li>
+                    <Link href={localizePath('/consent', 'en')}>Personal Data Processing Consent</Link>
+                  </li>
+                  <li>
+                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>
+                  </li>
+                  <li>
+                    <Link href={localizePath('/terms', 'en')}>Terms of Use</Link>
                   </li>
                 </ul>
 
@@ -235,22 +278,48 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
               </>
             ) : (
               <>
-                <h1>Контакты и обратная связь</h1>
+                <h1>Контакты и сведения о владельце сервиса</h1>
                 <p>
                   Если вы заметили ошибку в работе поиска, неточность на странице направления, хотите
-                  связаться по вопросам партнёрства или направить обращение по вопросам обработки
-                  персональных данных (152-ФЗ) — напишите нам.
+                  связаться по вопросам партнёрства или направить юридически значимое обращение /
+                  запрос субъекта персональных данных (ст. 10 149-ФЗ, ст. 14 и 21 152-ФЗ) — напишите
+                  нам.
                 </p>
 
-                <h2>Способы связи</h2>
+                <h2>Владелец сайта и оператор персональных данных</h2>
                 <ul>
                   <li>
-                    <strong>Электронная почта:</strong>{' '}
-                    <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>
+                    <strong>Оператор:</strong> {operatorTitleRu}
+                  </li>
+                  {seo.operatorInn && (
+                    <li>
+                      <strong>ИНН:</strong> {seo.operatorInn}
+                    </li>
+                  )}
+                  <li>
+                    <strong>Электронная почта для обращений и запросов по 152-ФЗ:</strong>{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>
                   </li>
                   <li>
-                    <strong>Время ответа:</strong> обычно в течение 1–2 рабочих дней (по обращениям
-                    субъектов персональных данных — в сроки, установленные 152-ФЗ).
+                    <strong>Срок ответа:</strong> обычно 1–2 рабочих дня; по официальным запросам
+                    субъектов ПД — не позднее 10 рабочих дней в соответствии со ст. 14 и ст. 20
+                    152-ФЗ.
+                  </li>
+                </ul>
+
+                <h2>Правовые документы сервиса</h2>
+                <ul>
+                  <li>
+                    <Link href="/privacy">Политика обработки персональных данных (152-ФЗ)</Link>
+                  </li>
+                  <li>
+                    <Link href="/consent">Согласие на обработку персональных данных (ст. 9 152-ФЗ)</Link>
+                  </li>
+                  <li>
+                    <Link href="/analytics">Сбор аналитической информации и файлы cookie</Link>
+                  </li>
+                  <li>
+                    <Link href="/terms">Пользовательское соглашение и правила ранжирования</Link>
                   </li>
                 </ul>
 
@@ -443,7 +512,186 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
     );
   }
 
+  if (pageKey === 'consent') {
+    const operatorTitleRu = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatus}${seo.operatorInn ? `, ИНН ${seo.operatorInn}` : ''})`
+      : `владельцу сервиса ${SITE_CONFIG.brandName} (${seo.operatorStatus}${seo.operatorInn ? `, ИНН ${seo.operatorInn}` : ''})`;
+    const operatorTitleEn = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatusEn}${seo.operatorInn ? `, INN ${seo.operatorInn}` : ''})`
+      : `the operator of ${SITE_CONFIG.brandName} (${seo.operatorStatusEn})`;
+
+    return (
+      <section className="section">
+        <div className="container">
+          <div className="card prose">
+            {isEn ? (
+              <>
+                <h1>Personal Data Processing Consent</h1>
+                <p>
+                  <em>Version 2026-12-v2 · Standalone consent document</em>
+                </p>
+                <p>
+                  By ticking the consent checkbox in the Telegram Mini App, tapping “I consent” in{' '}
+                  <strong>@{seo.botUsername}</strong>, or clicking “Accept analytics” in the cookie
+                  banner on <strong>{SITE_CONFIG.brandName}</strong>, you freely and explicitly give
+                  your informed consent to {operatorTitleEn} (contact:{' '}
+                  <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>) to process the
+                  following technical data strictly for the purposes listed below:
+                </p>
+
+                <h2>1. Categories of data covered by this consent</h2>
+                <ul>
+                  <li>
+                    <strong>For fare drop alerts (Telegram bot / Mini App):</strong> your numeric
+                    technical <code>Telegram ID</code>, preferred interface language (RU/EN), and
+                    your chosen tracked flight routes, dates, and target prices. We{' '}
+                    <strong>do not</strong> store your Telegram username, phone number, full name,
+                    passport, or bank card details.
+                  </li>
+                  <li>
+                    <strong>For optional web analytics (only if accepted separately):</strong>{' '}
+                    analytical cookies (<code>_ym_uid</code>, <code>_ym_d</code>, etc.) and
+                    pseudonymised visit telemetry processed via Yandex Metrika — see{' '}
+                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>.
+                  </li>
+                </ul>
+
+                <h2>2. Processing operations &amp; data localisation</h2>
+                <p>
+                  Processing is performed using automated means (collection, recording, storage,
+                  updating, retrieval, use, depersonalisation, deletion, and destruction). Personal
+                  data of users in the Russian Federation are stored exclusively in a dedicated
+                  PostgreSQL database located in Moscow, Russian Federation.
+                </p>
+
+                <h2>3. Retention &amp; right to withdraw consent</h2>
+                <p>
+                  This consent remains valid until you withdraw it or until the processing purpose
+                  is fulfilled (expired flight alerts are automatically purged 7 days after the
+                  departure date). You may withdraw your consent and permanently erase all your
+                  personal data at any time:
+                </p>
+                <ul>
+                  <li>
+                    Instantly via the <code>/delete_me</code> command in{' '}
+                    <strong>@{seo.botUsername}</strong> or the “Erase my profile &amp; all data”
+                    button in <Link href={localizePath('/alerts', 'en')}>My Price Alerts</Link>;
+                  </li>
+                  <li>
+                    For analytics cookies — at any time on the{' '}
+                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>{' '}
+                    page;
+                  </li>
+                  <li>
+                    By emailing{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>.
+                  </li>
+                </ul>
+
+                <p>
+                  Full details of our data protection practices are published in our{' '}
+                  <Link href={localizePath('/privacy', 'en')}>Privacy Policy</Link>.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1>Согласие на обработку персональных данных</h1>
+                <p>
+                  <em>Редакция 2026-12-v2 от 29.12.2026 · Отдельный документ в соответствии со ст. 9 152-ФЗ</em>
+                </p>
+                <p>
+                  Проставляя отметку согласия в Telegram Mini App, нажимая кнопку «Принимаю согласие
+                  (152-ФЗ)» в Telegram-боте <strong>@{seo.botUsername}</strong> либо кнопку «Принять»
+                  в баннере файлов cookie на сайте <strong>{SITE_CONFIG.brandName}</strong>, я
+                  свободно, своей волей и в своём интересе даю конкретное, предметное,
+                  информированное, сознательное и однозначное согласие {operatorTitleRu} (электронная
+                  почта: <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>; далее —
+                  «Оператор») на обработку моих данных на следующих условиях:
+                </p>
+
+                <h2>1. Перечень обрабатываемых данных</h2>
+                <ul>
+                  <li>
+                    <strong>При использовании подписок на цены (Telegram-бот / Mini App):</strong>{' '}
+                    числовой технический идентификатор <code>Telegram ID</code>, выбранный язык
+                    интерфейса (RU/EN), параметры отслеживаемых маршрутов (город вылета, город
+                    прилёта, дата вылета, целевая цена) и счётчик суточных запросов для защиты от
+                    перегрузки. Имя пользователя Telegram (<code>username</code>), ФИО, номер
+                    телефона, паспортные и платёжные данные <strong>не собираются и не хранятся</strong>.
+                  </li>
+                  <li>
+                    <strong>При отдельном согласии на веб-аналитику на сайте:</strong> технические
+                    файлы cookie (<code>_ym_uid</code>, <code>_ym_d</code> и др.), IP-адрес, сведения
+                    о браузере и обезличенные события поиска, передаваемые в сервис «Яндекс Метрика»
+                    (ООО «ЯНДЕКС», серверы в РФ) — подробнее на странице{' '}
+                    <Link href="/analytics">Сбор аналитической информации и файлы cookie</Link>.
+                  </li>
+                </ul>
+
+                <h2>2. Цели и способы обработки</h2>
+                <ul>
+                  <li>
+                    <strong>Цели:</strong> сохранение и синхронизация подписок пользователя на
+                    снижение цен на авиабилеты, отправка уведомлений в Telegram при снижении цены,
+                    защита API от злоупотреблений и (при отдельном согласии на cookie) улучшение
+                    качества работы сайта.
+                  </li>
+                  <li>
+                    <strong>Действия с данными (автоматизированная обработка):</strong> сбор,
+                    запись, систематизация, накопление, хранение, уточнение (обновление, изменение),
+                    извлечение, использование, обезличивание, блокирование, удаление и уничтожение.
+                  </li>
+                  <li>
+                    <strong>Локализация хранения (ч. 5 ст. 18 152-ФЗ):</strong> базы данных
+                    российских пользователей физически размещены на территории Российской Федерации
+                    (ЦОД г. Москва).
+                  </li>
+                </ul>
+
+                <h2>3. Срок действия согласия и порядок его отзыва</h2>
+                <p>
+                  Согласие действует до момента достижения целей обработки либо до его отзыва
+                  субъектом персональных данных (истёкшие подписки автоматически удаляются через 7
+                  дней после даты вылета, суточные счётчики запросов — через 30 дней).
+                </p>
+                <p>Отозвать согласие и полностью уничтожить свои данные можно в любой момент:</p>
+                <ul>
+                  <li>
+                    <strong>Мгновенно самостоятельно:</strong> командой <code>/delete_me</code> в
+                    боте <strong>@{seo.botUsername}</strong> или кнопкой «Удалить профиль и все
+                    данные» в разделе <Link href="/alerts">Мои подписки</Link> в Mini App;
+                  </li>
+                  <li>
+                    <strong>По веб-аналитике:</strong> нажатием «Только необходимые» на странице{' '}
+                    <Link href="/analytics">Сбор аналитики и cookie</Link>;
+                  </li>
+                  <li>
+                    <strong>По электронной почте:</strong> направив обращение на{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a> (данные будут
+                    уничтожены в сроки, установленные ст. 21 152-ФЗ).
+                  </li>
+                </ul>
+
+                <p>
+                  Полный порядок обработки и защиты данных изложен в{' '}
+                  <Link href="/privacy">Политике обработки персональных данных (152-ФЗ)</Link>.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (pageKey === 'privacy') {
+    const operatorTitleRu = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatus}${seo.operatorInn ? `, ИНН ${seo.operatorInn}` : ''})`
+      : `${SITE_CONFIG.brandName} (${seo.operatorStatus}${seo.operatorInn ? `, ИНН ${seo.operatorInn}` : ''})`;
+    const operatorTitleEn = seo.operatorName
+      ? `${seo.operatorName} (${seo.operatorStatusEn}${seo.operatorInn ? `, INN ${seo.operatorInn}` : ''})`
+      : `${SITE_CONFIG.brandName} (${seo.operatorStatusEn})`;
+
     return (
       <section className="section">
         <div className="container">
@@ -452,133 +700,239 @@ export default function LegalPageView({ pageKey, locale = 'ru' }) {
               <>
                 <h1>Privacy Policy</h1>
                 <p>
-                  This policy explains what technical data <strong>{SITE_CONFIG.brandName}</strong>{' '}
-                  processes when you use our website and Telegram Mini App, and describes your
-                  rights regarding those data.
+                  <em>Edition #2 · Updated 29 December 2026</em>
                 </p>
-
-                <h2>1. Information we do not collect</h2>
                 <p>
-                  Because we do not sell tickets directly, we <strong>never collect or store</strong>{' '}
-                  your passport details, bank card numbers, security codes, or payment credentials.
-                  All personal and payment details are entered exclusively on the website of your
-                  chosen booking partner.
+                  This Privacy Policy explains what technical data{' '}
+                  <strong>{SITE_CONFIG.brandName}</strong> processes across our website, Telegram
+                  bot (<strong>@{seo.botUsername}</strong>), and Telegram Mini App, how those data
+                  are protected, and how you can exercise your privacy rights.
                 </p>
 
-                <h2>2. Technical data we process</h2>
+                <h2>1. Data Controller</h2>
                 <ul>
                   <li>
-                    Search query parameters (origin, destination, travel dates, and filters) to
-                    retrieve and cache fare results.
+                    <strong>Operator:</strong> {operatorTitleEn}
                   </li>
                   <li>
-                    An anonymised IP hash for anti-abuse rate limiting, and your Telegram user ID /
-                    username solely when you actively interact with our Telegram bot or Mini App to
-                    manage price drop alerts.
-                  </li>
-                  <li>
-                    Aggregated outbound click telemetry (route, partner source, timestamp) to verify
-                    the reliability of our partner integrations.
-                  </li>
-                  <li>
-                    Optional web analytics cookies (Yandex Metrika), loaded strictly after your
-                    explicit consent — see our{' '}
-                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>.
+                    <strong>Privacy enquiries:</strong>{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>
                   </li>
                 </ul>
 
-                <h2>3. Partner websites</h2>
+                <h2>2. Information we never collect</h2>
+                <p>
+                  Because we do not sell tickets directly and require no web registration, we{' '}
+                  <strong>never collect or store</strong> your full name, Telegram username, phone
+                  number, passport details, bank card numbers, or payment credentials. All booking
+                  and payment information is entered strictly on the website of your chosen partner.
+                </p>
+
+                <h2>3. Summary of technical data we process</h2>
+                <div className="legal-table-wrap">
+                  <table className="legal-table">
+                    <thead>
+                      <tr>
+                        <th>Purpose</th>
+                        <th>Data processed</th>
+                        <th>Legal basis</th>
+                        <th>Retention &amp; deletion</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Flight search &amp; anti-abuse protection</td>
+                        <td>Route query parameters, SHA-256 hash of IP address (Redis only)</td>
+                        <td>Service delivery &amp; legitimate interest</td>
+                        <td>Automatic expiry in 60s–24h</td>
+                      </tr>
+                      <tr>
+                        <td>Price drop alerts (Telegram bot / Mini App)</td>
+                        <td>Numeric Telegram ID, interface language, tracked route/date/target price</td>
+                        <td>Explicit standalone consent (<Link href={localizePath('/consent', 'en')}>Consent</Link>)</td>
+                        <td>Auto-deleted 7 days after departure date, or immediately via <code>/delete_me</code></td>
+                      </tr>
+                      <tr>
+                        <td>Partner clickout reliability</td>
+                        <td>Aggregated route, partner name, currency, timestamp</td>
+                        <td>Service reliability</td>
+                        <td>Depersonalised on user erasure</td>
+                      </tr>
+                      <tr>
+                        <td>Optional web analytics (Yandex Metrika)</td>
+                        <td>Analytical cookies, device/browser metrics, search/click events</td>
+                        <td>Explicit opt-in consent via cookie banner</td>
+                        <td>Up to 13 months or until opt-out on <Link href={localizePath('/analytics', 'en')}>Analytics</Link></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <h2>4. Data localisation &amp; security</h2>
+                <p>
+                  Personal data of Russian residents are stored strictly in a dedicated PostgreSQL
+                  database in Moscow (Russian Federation), isolated from non-RU records and
+                  accessed over an encrypted WireGuard VPN tunnel. All external connections use TLS,
+                  structured logs automatically redact personal identifiers and secrets and rotate
+                  after 14 days, and Mini App requests are verified using Telegram HMAC-SHA256
+                  signatures.
+                </p>
+
+                <h2>5. Partner websites</h2>
                 <p>
                   When you click “Proceed to booking”, you leave {SITE_CONFIG.brandName} and visit
                   an external partner website governed by its own privacy policy and cookie
                   preferences.
                 </p>
 
-                <h2>4. Your rights &amp; data deletion enquiries</h2>
-                <p>
-                  You may delete your price alerts directly in the Telegram bot / Mini App, withdraw
-                  analytics consent at any time on our{' '}
-                  <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>{' '}
-                  page, or email us at{' '}
-                  <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a> for
-                  access or deletion requests.
-                </p>
+                <h2>6. Your rights &amp; instant data erasure</h2>
+                <ul>
+                  <li>
+                    <strong>Instant self-service erasure:</strong> send <code>/delete_me</code> in{' '}
+                    <strong>@{seo.botUsername}</strong> or tap “Erase my profile &amp; all data” in{' '}
+                    <Link href={localizePath('/alerts', 'en')}>My Price Alerts</Link>.
+                  </li>
+                  <li>
+                    <strong>Analytics opt-out:</strong> switch to “Essential only” at any time on{' '}
+                    <Link href={localizePath('/analytics', 'en')}>Analytics &amp; Cookie Policy</Link>.
+                  </li>
+                  <li>
+                    <strong>Formal requests:</strong> email{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a> (handled within 10
+                    working days).
+                  </li>
+                </ul>
               </>
             ) : (
               <>
                 <h1>Политика обработки персональных данных (152-ФЗ)</h1>
                 <p>
-                  Настоящая Политика разработана в соответствии с Федеральным законом от 27.07.2006
-                  № 152-ФЗ «О персональных данных» (в т.ч. ст. 18.1) и определяет порядок обработки
-                  и защиты данных пользователей веб-сайта <strong>{SITE_CONFIG.brandName}</strong> и
-                  связанного с ним Telegram-бота / Mini App.
+                  <em>Редакция № 2 от 29.12.2026</em>
                 </p>
-
-                <h2>1. Какие данные мы не собираем</h2>
                 <p>
-                  Мы не продаём билеты напрямую и не требуем регистрации на веб-сайте, поэтому{' '}
-                  <strong>не собираем и не храним</strong> ваши ФИО, паспортные данные, номера
-                  банковских карт, CVC-коды или платёжные реквизиты. Ввод персональных и платёжных
-                  данных происходит исключительно на стороне выбранного вами официального партнёра.
+                  Настоящая Политика разработана в соответствии с требованиями Федерального закона
+                  от 27.07.2006 № 152-ФЗ «О персональных данных» (в т.ч. ст. 5, 6, 9, 14, 18, 18.1,
+                  19, 20, 21) и определяет порядок обработки и меры по обеспечению безопасности
+                  данных пользователей веб-сайта <strong>{SITE_CONFIG.brandName}</strong>,
+                  Telegram-бота <strong>@{seo.botUsername}</strong> и Telegram Mini App.
                 </p>
 
-                <h2>2. Состав обрабатываемых данных и цели обработки</h2>
+                <h2>1. Сведения об операторе персональных данных</h2>
                 <ul>
                   <li>
-                    <strong>Параметры поисковых запросов</strong> (маршрут, даты, фильтры) — для
-                    формирования выдачи и краткосрочного кэширования результатов поиска.
+                    <strong>Оператор ПД:</strong> {operatorTitleRu}
                   </li>
                   <li>
-                    <strong>Обезличенный хэш IP-адреса</strong> — исключительно для защиты API от
-                    автоматического парсинга и перегрузки (rate limiting).
+                    <strong>Контактный e-mail для обращений субъектов ПД:</strong>{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a>
                   </li>
                   <li>
-                    <strong>Идентификатор Telegram (Telegram ID) и имя пользователя</strong> —
-                    обрабатываются только при добровольном использовании вами Telegram-бота или Mini
-                    App для создания и отправки уведомлений о снижении цен на выбранные маршруты.
-                  </li>
-                  <li>
-                    <strong>Обезличенная статистика переходов</strong> (маршрут, партнёр, дата) —
-                    для сверки корректности работы партнёрских ссылок.
-                  </li>
-                  <li>
-                    <strong>Файлы cookie и веб-аналитика (Яндекс Метрика)</strong> — подключаются
-                    только с вашего согласия; подробный состав данных и управление согласием
-                    доступны на странице{' '}
-                    <Link href="/analytics">Сбор аналитической информации и файлы cookie</Link>.
+                    <strong>Официальный сайт:</strong> {seo.siteUrl}
                   </li>
                 </ul>
 
-                <h2>3. Правовые основания и сроки хранения</h2>
+                <h2>2. Какие данные Оператор НЕ собирает</h2>
                 <p>
-                  Обработка осуществляется на основании согласия пользователя (ст. 6, ст. 9 152-ФЗ),
-                  а также для исполнения функционала запрошенного пользователем сервиса (подписки на
-                  уведомления о ценах). Данные подписок хранятся до момента их удаления
-                  пользователем в боте/Mini App либо до истечения даты вылета; технические логи
-                  кэша и лимитов автоматически очищаются по истечении TTL (от 15 минут до 24 часов).
+                  Мы не продаём билеты напрямую и не требуем регистрации на сайте, поэтому{' '}
+                  <strong>не собираем и не храним</strong> ваши ФИО, паспортные данные, номера
+                  телефонов, адреса проживания, имена пользователей Telegram (<code>username</code>),
+                  номера банковских карт, CVC-коды или платёжные реквизиты. Ввод персональных и
+                  платёжных данных для покупки билета происходит исключительно на стороне выбранного
+                  вами официального партнёра (авиакомпании или агентства).
                 </p>
 
-                <h2>4. Переход на сайты партнёров</h2>
-                <p>
-                  При переходе по кнопке «Перейти к покупке» вы попадаете на внешний ресурс
-                  партнёра, где действует его собственная политика конфиденциальности и файлы cookie.
-                </p>
+                <h2>3. Цели, категории, основания и сроки обработки данных (ст. 18.1 152-ФЗ)</h2>
+                <div className="legal-table-wrap">
+                  <table className="legal-table">
+                    <thead>
+                      <tr>
+                        <th>Цель обработки</th>
+                        <th>Категории субъектов и состав данных</th>
+                        <th>Правовое основание</th>
+                        <th>Срок хранения и порядок уничтожения</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Поиск авиабилетов и защита API от перегрузки</td>
+                        <td>Посетители сайта: параметры маршрута/дат, обезличенный SHA-256 хэш IP-адреса в Redis</td>
+                        <td>Исполнение запроса пользователя (п. 5 ч. 1 ст. 6 152-ФЗ)</td>
+                        <td>Автоматическое удаление по истечении TTL (60 сек – 24 часа)</td>
+                      </tr>
+                      <tr>
+                        <td>Подписки на снижение цен и уведомления в Telegram</td>
+                        <td>Пользователи бота и Mini App: числовой <code>Telegram ID</code>, язык интерфейса (RU/EN), маршруты/даты/порог цены, суточный счётчик запросов</td>
+                        <td>Отдельное явное согласие субъекта ПД (ст. 9 152-ФЗ; <Link href="/consent">текст согласия</Link>)</td>
+                        <td>Автоудаление истёкших подписок через 7 дней после даты вылета, счётчиков — через 30 дней; либо мгновенно по <code>/delete_me</code></td>
+                      </tr>
+                      <tr>
+                        <td>Контроль работоспособности партнёрских переходов</td>
+                        <td>Обезличенные сведения о клике (маршрут, партнёр, валюта, время)</td>
+                        <td>Обеспечение качества сервиса</td>
+                        <td>При удалении профиля связь с <code>Telegram ID</code> безвозвратно обнуляется</td>
+                      </tr>
+                      <tr>
+                        <td>Веб-аналитика посещаемости (Яндекс Метрика)</td>
+                        <td>Посетители сайта (при отдельном согласии): cookie <code>_ym_*</code>, IP-адрес, тип браузера, события поиска</td>
+                        <td>Явное согласие через cookie-баннер (ст. 9 152-ФЗ; <Link href="/analytics">подробнее</Link>)</td>
+                        <td>До 13 месяцев либо немедленное отключение при отзыве согласия на <Link href="/analytics">/analytics</Link></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
 
-                <h2>5. Права субъекта персональных данных и отзыв согласия</h2>
-                <p>
-                  Вы вправе в любой момент:
-                </p>
+                <h2>4. Локализация баз данных и меры защиты (ч. 5 ст. 18 и ст. 19 152-ФЗ)</h2>
                 <ul>
                   <li>
-                    отозвать согласие на сбор аналитики на странице{' '}
-                    <Link href="/analytics">Сбор аналитики и cookie</Link>;
+                    <strong>Локализация БД в РФ:</strong> запись, хранение и актуализация данных
+                    пользователей из Российской Федерации выполняются в выделенной базе данных
+                    PostgreSQL, физически размещённой в дата-центре в <strong>г. Москва (РФ)</strong>.
+                    При временной недоступности российского узла действует строгий режим
+                    локализации — запись данных пользователей РФ в зарубежные базы технически
+                    заблокирована.
                   </li>
-                  <li>удалить активные подписки на цены напрямую в Telegram-боте или Mini App;</li>
                   <li>
-                    направить запрос на получение сведений об обрабатываемых данных, их уточнение
-                    или уничтожение по электронной почте{' '}
-                    <a href={`mailto:${SITE_CONFIG.contactEmail}`}>{SITE_CONFIG.contactEmail}</a>{' '}
-                    (ответ и исполнение — в сроки, установленные 152-ФЗ).
+                    <strong>Ограничение доступа и шифрование:</strong> весь внешний трафик защищён
+                    TLS (HTTPS), доступ к российской БД закрыт из публичного интернета и работает
+                    только по шифрованному туннелю WireGuard, запросы Mini App проверяются
+                    криптографической подписью <code>HMAC-SHA256</code>.
+                  </li>
+                  <li>
+                    <strong>Чистые технические логи:</strong> клиентские IP-адреса, токены и
+                    персональные идентификаторы исключаются из журналов приложения; технические логи
+                    хранятся в Москве и автоматически удаляются через 14 дней.
+                  </li>
+                  <li>
+                    <strong>Переход к партнёрам и мессенджер Telegram:</strong> при клике «Перейти к
+                    покупке» пользователь самостоятельно переходит на внешний ресурс партнёра;
+                    доставка уведомлений в Telegram осуществляется по инициативе самого пользователя
+                    в его учётную запись мессенджера Telegram.
+                  </li>
+                </ul>
+
+                <h2>5. Права субъекта ПД, сроки ответа и уничтожения данных (ст. 14, 20, 21 152-ФЗ)</h2>
+                <p>Вы вправе в любой момент:</p>
+                <ul>
+                  <li>
+                    <strong>Самостоятельно мгновенно удалить все свои данные:</strong> отправьте
+                    команду <code>/delete_me</code> в Telegram-боте <strong>@{seo.botUsername}</strong>{' '}
+                    либо нажмите «Удалить профиль и все данные» в разделе{' '}
+                    <Link href="/alerts">Мои подписки</Link> в Mini App (удаляются профиль, все
+                    подписки и лимиты, обнуляется привязка в статистике переходов);
+                  </li>
+                  <li>
+                    <strong>Отозвать согласие на веб-аналитику:</strong> переключите выбор на
+                    «Только необходимые» на странице{' '}
+                    <Link href="/analytics">Сбор аналитики и cookie</Link> или через кнопку
+                    «Настройки cookie» в нижней части сайта;
+                  </li>
+                  <li>
+                    <strong>Направить официальный запрос Оператору:</strong> на адрес{' '}
+                    <a href={`mailto:${seo.privacyEmail}`}>{seo.privacyEmail}</a> — ответ и
+                    предоставление сведений выполняются в срок не более <strong>10 рабочих дней</strong>{' '}
+                    (ст. 14, 20 152-ФЗ), уточнение или уничтожение неправомерно обрабатываемых данных
+                    — до <strong>7 рабочих дней</strong>, прекращение обработки при отзыве согласия —
+                    в срок до <strong>30 дней</strong> (ст. 21 152-ФЗ).
                   </li>
                 </ul>
               </>

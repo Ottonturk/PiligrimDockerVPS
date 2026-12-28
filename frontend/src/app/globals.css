@@ -2138,3 +2138,71 @@ html.is-tma .hero {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.legal-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.45;
+  background: var(--bg-surface);
+}
+
+.legal-table th,
+.legal-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table th {
+  background: var(--bg-subtle);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+.legal-table tr:last-child td {
+  border-bottom: none;
+}
+
+.alert-consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.alert-consent-check input[type='checkbox'] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--brand-primary);
+}
+
+.alert-consent-check a {
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
+
+.privacy-erase-card {
+  margin-top: 20px;
+  border-color: var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.privacy-erase-card a {
+  color: var(--brand-primary);
+  text-decoration: underline;
+}

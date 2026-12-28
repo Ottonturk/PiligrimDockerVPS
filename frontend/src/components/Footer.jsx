@@ -24,6 +24,10 @@ export default function Footer() {
             {SITE_CONFIG.brandName} — {dict.footer.tmaNote}{' '}
             <Link href={localizePath('/about', locale)}>{dict.footer.tmaMore}</Link>
             {' · '}
+            <Link href={localizePath('/privacy', locale)}>{dict.footer.linkPrivacy}</Link>
+            {' · '}
+            <Link href={localizePath('/consent', locale)}>{dict.footer.linkConsent}</Link>
+            {' · '}
             <Link href={localizePath('/analytics', locale)}>{dict.footer.linkAnalytics}</Link>
           </p>
         </div>
@@ -75,6 +79,9 @@ export default function Footer() {
               </li>
               <li>
                 <Link href={localizePath('/privacy', locale)}>{dict.footer.linkPrivacy}</Link>
+              </li>
+              <li>
+                <Link href={localizePath('/consent', locale)}>{dict.footer.linkConsent}</Link>
               </li>
               <li>
                 <Link href={localizePath('/analytics', locale)}>{dict.footer.linkAnalytics}</Link>
