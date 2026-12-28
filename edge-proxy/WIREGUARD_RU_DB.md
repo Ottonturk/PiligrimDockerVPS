@@ -119,7 +119,41 @@ mkdir -p /opt/piligrim-edge/backups
    docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-ru-shard.mjs
    docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-ru-shard.mjs --apply
    ```
-5. Через **24–48 часов** стабильной работы (после проверки подписок в боте и `/api/v1/stats` с разбивкой `byShard`) удалите перенесённые RU-строки из американской БД, чтобы на дисках США не осталось ПД граждан РФ:
+5. После проверки подписок в боте и `/api/v1/stats` с разбивкой `byShard` удалите перенесённые RU-строки из американской БД, чтобы на дисках США не осталось ПД граждан РФ *(выполнено в проде)*:
    ```bash
    docker compose -f docker-compose.prod.yml exec backend node scripts/migrate-ru-shard.mjs --purge-source
    ```
+
+---
+
+## Строгий режим 152-ФЗ (`STRICT_RU_LOCALIZATION=true`) и проверка шардов
+
+- Параметр `STRICT_RU_LOCALIZATION` задаётся в `/opt/piligrim-vps/.env` на `38.180.136.10` (по умолчанию **`true`** в `backend/src/db/dbRouter.js`).
+- При временной недоступности московского `piligrim-postgres-ru` (или разрыве WireGuard):
+  - `backend` включает circuit breaker (таймаут 2.5 сек, пауза 30 сек) и **никогда не записывает ПД граждан РФ в американскую БД**;
+  - поиск билетов, календарь цен и партнёрские редиректы `/go/:token` продолжают работать на 100%;
+  - операции с профилем и подписками RU-пользователей (`/api/v1/alerts`) возвращают корректный `HTTP 503 RU_SHARD_UNAVAILABLE`.
+
+### Проверка содержимого обеих БД (аудит отсутствия RU-данных в США)
+- **На Москве (`194.58.90.227` — RU-шард):**
+  ```bash
+  docker exec piligrim-postgres-ru psql -U piligrim_ru -d piligrim_ru_db -c \
+    "SELECT 'users' AS tbl, count(*) FROM users UNION ALL SELECT 'price_alerts', count(*) FROM price_alerts UNION ALL SELECT 'partner_clicks', count(*) FROM partner_clicks UNION ALL SELECT 'user_daily_usage', count(*) FROM user_daily_usage;"
+  ```
+- **На США (`38.180.136.10` — GLOBAL-шард):**
+  ```bash
+  cd /opt/piligrim-vps && docker compose -f docker-compose.prod.yml exec postgres psql -U piligrim_user -d piligrim_db -c \
+    "SELECT 'users' AS tbl, count(*) FROM users UNION ALL SELECT 'price_alerts', count(*) FROM price_alerts UNION ALL SELECT 'partner_clicks', count(*) FROM partner_clicks UNION ALL SELECT 'user_daily_usage', count(*) FROM user_daily_usage;"
+  ```
+
+---
+
+## Диагностика WireGuard после перезагрузки VPS
+
+Если после плановой перезагрузки московского или американского VPS `ping 10.10.0.1` не отвечает (залипший handshake) или `backend` ловит `ETIMEDOUT 10.10.0.1:5432`:
+1. Проверьте состояние туннеля: `wg show` (обратите внимание на `latest handshake`).
+2. Перезапустите интерфейс на **обоих** серверах:
+   ```bash
+   systemctl restart wg-quick@wg0
+   ```
+3. Убедитесь на США (`38.180.136.10`), что `ping -c 2 10.10.0.1` отвечает с `0% packet loss`, а `/api/health` показывает `"ru":true`.
