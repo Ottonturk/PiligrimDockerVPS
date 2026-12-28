@@ -111,7 +111,7 @@ export async function getUserLanguage(userId) {
   return data?.language || null;
 }
 
-export async function setUserLanguage(userId, language, username = null) {
+export async function setUserLanguage(userId, language) {
   const res = await fetch(`${BACKEND_URL}/api/v1/users/language`, {
     method: 'PUT',
     headers: {
@@ -120,12 +120,53 @@ export async function setUserLanguage(userId, language, username = null) {
       'X-Internal-Service': 'bot',
       'X-Internal-Token': getInternalToken(),
     },
-    body: JSON.stringify({ language, username }),
+    body: JSON.stringify({ language }),
     signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) return null;
   const data = await res.json().catch(() => ({}));
   return data?.language || null;
+}
+
+export async function getUserConsent(userId) {
+  const res = await fetch(`${BACKEND_URL}/api/v1/users/consent`, {
+    headers: {
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) return { consented: false };
+  return res.json().catch(() => ({ consented: false }));
+}
+
+export async function acceptUserConsent(userId, language = 'ru') {
+  const res = await fetch(`${BACKEND_URL}/api/v1/users/consent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    body: JSON.stringify({ language }),
+    signal: AbortSignal.timeout(5000),
+  });
+  return parseJsonResponse(res);
+}
+
+export async function deleteMyData(userId) {
+  const res = await fetch(`${BACKEND_URL}/api/v1/users/me`, {
+    method: 'DELETE',
+    headers: {
+      'X-Telegram-User-Id': String(userId),
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    signal: AbortSignal.timeout(5000),
+  });
+  return parseJsonResponse(res);
 }
 
 export async function getHealth(userId) {

@@ -755,6 +755,70 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     });
     assert.equal(getLangRes.status, 200);
     assert.equal((await getLangRes.json()).language, 'en');
+
+    // 152-FZ consent & self-service erasure (/api/v1/users/consent, DELETE /api/v1/users/me)
+    const unauthConsentRes = await fetch(`${baseUrl}/api/v1/users/consent`);
+    assert.equal(unauthConsentRes.status, 401);
+
+    const initialConsentRes = await fetch(`${baseUrl}/api/v1/users/consent`, {
+      headers: { 'X-Telegram-Init-Data': validInitData },
+    });
+    assert.equal(initialConsentRes.status, 200);
+    assert.equal((await initialConsentRes.json()).consented, false);
+
+    const recordConsentRes = await fetch(`${baseUrl}/api/v1/users/consent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': validInitData,
+      },
+      body: JSON.stringify({ language: 'ru' }),
+    });
+    assert.equal(recordConsentRes.status, 200);
+    const recorded = await recordConsentRes.json();
+    assert.equal(recorded.consented, true);
+    assert.ok(recorded.consentAcceptedAt);
+
+    // Create a fresh alert after consent, then erase all user personal data via DELETE /api/v1/users/me
+    const reCreateAlertRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': validInitData,
+      },
+      body: JSON.stringify({
+        origin: 'MOW',
+        destination: 'TYO',
+        departureDate: futureDate,
+        targetPriceRub: 45000,
+        consentAccepted: true,
+      }),
+    });
+    assert.equal(reCreateAlertRes.status, 201);
+
+    const unauthDeleteRes = await fetch(`${baseUrl}/api/v1/users/me`, { method: 'DELETE' });
+    assert.equal(unauthDeleteRes.status, 401);
+
+    const eraseRes = await fetch(`${baseUrl}/api/v1/users/me`, {
+      method: 'DELETE',
+      headers: { 'X-Telegram-Init-Data': validInitData },
+    });
+    assert.equal(eraseRes.status, 200);
+    const eraseData = await eraseRes.json();
+    assert.equal(eraseData.deleted, true);
+    assert.ok(eraseData.alertsDeleted >= 1);
+
+    const afterEraseConsentRes = await fetch(`${baseUrl}/api/v1/users/consent`, {
+      headers: { 'X-Telegram-Init-Data': validInitData },
+    });
+    assert.equal(afterEraseConsentRes.status, 200);
+    assert.equal((await afterEraseConsentRes.json()).consented, false);
+
+    const afterEraseAlertsRes = await fetch(`${baseUrl}/api/v1/alerts`, {
+      headers: { 'X-Telegram-Init-Data': validInitData },
+    });
+    assert.equal(afterEraseAlertsRes.status, 200);
+    assert.equal((await afterEraseAlertsRes.json()).total, 0);
   } finally {
     proc.kill('SIGTERM');
   }

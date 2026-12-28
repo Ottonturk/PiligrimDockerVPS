@@ -1,8 +1,11 @@
 import {
+  acceptUserConsent,
   createAlert,
   deleteAlert,
+  deleteMyData,
   getAdminStats,
   getHealth,
+  getUserConsent,
   getUserLanguage,
   listAlerts,
   resolveLocationIata,
@@ -11,9 +14,12 @@ import {
 } from './backendClient.js';
 import {
   buildAlertsCabinetKeyboard,
+  buildConsentKeyboard,
+  buildDeleteConfirmKeyboard,
   buildHomeKeyboard,
   buildLanguageKeyboard,
   buildSearchKeyboard,
+  getPublicSiteUrl,
 } from './keyboards.js';
 import {
   getDefaultDateIso,
@@ -28,6 +34,7 @@ import {
   formatBotRub,
   formatBotShortDate,
   getBotStrings,
+  localizeMiniAppUrl,
   normalizeBotLang,
 } from './i18n.js';
 
@@ -78,17 +85,53 @@ async function resolveUserLang(ctx) {
     }
   }
 
+  // Не записываем нового пользователя в БД до явного согласия (ст. 9 152-ФЗ)
   const detected = detectTelegramLang(ctx.from);
   ctx.session.lang = detected;
-  if (userId) {
-    setUserLanguage(userId, detected, ctx.from?.username || null).catch(() => {});
-  }
   return detected;
+}
+
+function getPrivacyUrls(lang = 'ru') {
+  const base = getPublicSiteUrl() || 'https://piligrim.io';
+  return {
+    privacyUrl: localizeMiniAppUrl(base, '/privacy', lang),
+    consentUrl: localizeMiniAppUrl(base, '/consent', lang),
+  };
+}
+
+async function ensureUserConsent(ctx, lang, pendingAlert = null) {
+  if (ctx.session?.consented) {
+    return true;
+  }
+
+  const userId = ctx.from?.id;
+  if (userId) {
+    try {
+      const status = await getUserConsent(userId);
+      if (status?.consented) {
+        ctx.session.consented = true;
+        return true;
+      }
+    } catch {
+      // если проверка не удалась — запрашиваем явное согласие
+    }
+  }
+
+  ctx.session.pendingAlert = pendingAlert;
+  const t = getBotStrings(lang);
+  const { privacyUrl, consentUrl } = getPrivacyUrls(lang);
+  await ctx.reply(t.consentPrompt(privacyUrl, consentUrl), {
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    reply_markup: buildConsentKeyboard(lang),
+  });
+  return false;
 }
 
 function getHomeText(lang = 'ru', statusLine = '') {
   const t = getBotStrings(lang);
-  return `${t.homeTitle(escapeHtml(BOT_HANDLE))}\n\n${t.homeBody}${statusLine}`;
+  const { privacyUrl, consentUrl } = getPrivacyUrls(lang);
+  return `${t.homeTitle(escapeHtml(BOT_HANDLE))}\n\n${t.homeBody}${t.homePrivacyFooter(privacyUrl, consentUrl)}${statusLine}`;
 }
 
 function formatFlightResults(data, sessionState, lang = 'ru') {
@@ -274,8 +317,13 @@ export async function handleStart(ctx) {
   if (startPayload.startsWith('alert_')) {
     const parsed = parseAlertDeepLinkPayload(startPayload);
     if (parsed) {
+      const hasConsent = await ensureUserConsent(ctx, lang, { ...parsed, source: 'deeplink' });
+      if (!hasConsent) return;
       try {
-        const { alert, updated } = await createAlert(ctx.from.id, parsed);
+        const { alert, updated } = await createAlert(ctx.from.id, {
+          ...parsed,
+          consentAccepted: true,
+        });
         await ctx.reply(
           t.alertSavedDeepLink(
             updated,
@@ -307,6 +355,7 @@ export async function handleStart(ctx) {
 
   await ctx.reply(getHomeText(lang, statusLine), {
     parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
     reply_markup: buildHomeKeyboard(undefined, lang),
   });
 }
@@ -318,12 +367,13 @@ export async function handleLangCommand(ctx) {
   if (arg === 'ru' || arg === 'en' || arg === 'en-gb') {
     const nextLang = normalizeBotLang(arg);
     ctx.session.lang = nextLang;
-    if (ctx.from?.id) {
-      await setUserLanguage(ctx.from.id, nextLang, ctx.from?.username || null).catch(() => {});
+    if (ctx.from?.id && ctx.session?.consented) {
+      await setUserLanguage(ctx.from.id, nextLang).catch(() => {});
     }
     const tNext = getBotStrings(nextLang);
     return ctx.reply(`${tNext.langChanged}\n\n${getHomeText(nextLang)}`, {
       parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
       reply_markup: buildHomeKeyboard(undefined, nextLang),
     });
   }
@@ -332,6 +382,16 @@ export async function handleLangCommand(ctx) {
   return ctx.reply(t.langPrompt, {
     parse_mode: 'HTML',
     reply_markup: buildLanguageKeyboard(currentLang),
+  });
+}
+
+export async function handleDeleteMeCommand(ctx) {
+  const lang = await resolveUserLang(ctx);
+  const t = getBotStrings(lang);
+  ctx.session.awaitingAlertPrice = false;
+  return ctx.reply(t.deleteMePrompt, {
+    parse_mode: 'HTML',
+    reply_markup: buildDeleteConfirmKeyboard(lang),
   });
 }
 
@@ -357,12 +417,20 @@ export async function handleAlertCommand(ctx) {
     return ctx.reply(t.unknownCityAlert);
   }
 
+  const pendingPayload = {
+    origin: originLoc.code,
+    destination: destLoc.code,
+    departureDate: parsed.departureDate,
+    targetPriceRub: parsed.targetPriceRub,
+    source: 'command',
+  };
+  const hasConsent = await ensureUserConsent(ctx, lang, pendingPayload);
+  if (!hasConsent) return;
+
   try {
     const { alert, updated } = await createAlert(ctx.from.id, {
-      origin: originLoc.code,
-      destination: destLoc.code,
-      departureDate: parsed.departureDate,
-      targetPriceRub: parsed.targetPriceRub,
+      ...pendingPayload,
+      consentAccepted: true,
     });
 
     await ctx.reply(
@@ -429,12 +497,20 @@ export async function handleTextSearch(ctx) {
     }
 
     ctx.session.awaitingAlertPrice = false;
+    const pendingPayload = {
+      origin: ctx.session.origin,
+      destination: ctx.session.destination,
+      departureDate: ctx.session.departureDate,
+      targetPriceRub,
+      source: 'interactive',
+    };
+    const hasConsent = await ensureUserConsent(ctx, lang, pendingPayload);
+    if (!hasConsent) return;
+
     try {
       const { alert, updated } = await createAlert(ctx.from.id, {
-        origin: ctx.session.origin,
-        destination: ctx.session.destination,
-        departureDate: ctx.session.departureDate,
-        targetPriceRub,
+        ...pendingPayload,
+        consentAccepted: true,
       });
 
       await ctx.reply(
@@ -489,6 +565,87 @@ export async function handleCallback(ctx) {
   const lang = await resolveUserLang(ctx);
   const t = getBotStrings(lang);
 
+  if (action === 'consent:accept') {
+    try {
+      await acceptUserConsent(ctx.from.id, lang);
+      ctx.session.consented = true;
+      const pending = ctx.session.pendingAlert;
+      ctx.session.pendingAlert = null;
+
+      if (pending && pending.origin && pending.destination && pending.departureDate && pending.targetPriceRub) {
+        const { alert, updated } = await createAlert(ctx.from.id, {
+          origin: pending.origin,
+          destination: pending.destination,
+          departureDate: pending.departureDate,
+          targetPriceRub: pending.targetPriceRub,
+          consentAccepted: true,
+        });
+        const savedText =
+          pending.source === 'deeplink'
+            ? t.alertSavedDeepLink(
+                updated,
+                alert.origin,
+                alert.destination,
+                formatBotShortDate(alert.departureDate, lang),
+                formatBotRub(alert.targetPriceRub, lang)
+              )
+            : t.alertSaved(
+                updated,
+                alert.origin,
+                alert.destination,
+                formatBotShortDate(alert.departureDate, lang),
+                formatBotRub(alert.targetPriceRub, lang)
+              );
+        await safeEditMessageText(ctx, `${t.consentAccepted}\n\n${savedText}`, {
+          parse_mode: 'HTML',
+          reply_markup: buildAlertsCabinetKeyboard([alert], lang),
+        });
+      } else {
+        await safeEditMessageText(ctx, `${t.consentAccepted}\n\n${getHomeText(lang)}`, {
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+          reply_markup: buildHomeKeyboard(undefined, lang),
+        });
+      }
+      return ctx.answerCallbackQuery(t.cbConsentAccepted);
+    } catch (err) {
+      return ctx.answerCallbackQuery({ text: err.message, show_alert: true });
+    }
+  }
+
+  if (action === 'consent:decline') {
+    ctx.session.pendingAlert = null;
+    await safeEditMessageText(ctx, t.consentDeclined, {
+      parse_mode: 'HTML',
+      reply_markup: buildHomeKeyboard(undefined, lang),
+    });
+    return ctx.answerCallbackQuery(t.cbConsentDeclined);
+  }
+
+  if (action === 'privacy:delete_ask') {
+    await safeEditMessageText(ctx, t.deleteMePrompt, {
+      parse_mode: 'HTML',
+      reply_markup: buildDeleteConfirmKeyboard(lang),
+    });
+    return ctx.answerCallbackQuery();
+  }
+
+  if (action === 'privacy:delete_confirm') {
+    try {
+      const report = await deleteMyData(ctx.from.id);
+      ctx.session.consented = false;
+      ctx.session.pendingAlert = null;
+      ctx.session.cachedAlerts = [];
+      await safeEditMessageText(ctx, t.deleteMeDone(report?.alertsDeleted ?? 0), {
+        parse_mode: 'HTML',
+        reply_markup: buildHomeKeyboard(undefined, lang),
+      });
+      return ctx.answerCallbackQuery(t.cbDataDeleted);
+    } catch (err) {
+      return ctx.answerCallbackQuery({ text: err.message, show_alert: true });
+    }
+  }
+
   if (action === 'lang:toggle' || action.startsWith('lang:set:')) {
     const nextLang =
       action === 'lang:toggle'
@@ -498,12 +655,13 @@ export async function handleCallback(ctx) {
         : normalizeBotLang(action.split(':')[2]);
 
     ctx.session.lang = nextLang;
-    if (ctx.from?.id) {
-      await setUserLanguage(ctx.from.id, nextLang, ctx.from?.username || null).catch(() => {});
+    if (ctx.from?.id && ctx.session?.consented) {
+      await setUserLanguage(ctx.from.id, nextLang).catch(() => {});
     }
     const tNext = getBotStrings(nextLang);
     await safeEditMessageText(ctx, getHomeText(nextLang), {
       parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
       reply_markup: buildHomeKeyboard(undefined, nextLang),
     });
     return ctx.answerCallbackQuery(tNext.cbLangChanged);
@@ -513,6 +671,7 @@ export async function handleCallback(ctx) {
     ctx.session.awaitingAlertPrice = false;
     await safeEditMessageText(ctx, getHomeText(lang), {
       parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
       reply_markup: buildHomeKeyboard(undefined, lang),
     });
     return ctx.answerCallbackQuery(t.cbHome);

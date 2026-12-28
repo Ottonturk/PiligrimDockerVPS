@@ -39,11 +39,29 @@ export function getRuntimeSeoConfig(env = process.env) {
     String(env.ENABLE_PARTNER_AIRLINE_LOGOS || env.NEXT_PUBLIC_ENABLE_PARTNER_AIRLINE_LOGOS || '')
       .trim()
       .toLowerCase() === 'true';
+  const operatorName = String(env.OPERATOR_NAME || env.NEXT_PUBLIC_OPERATOR_NAME || '').trim();
+  const operatorStatus =
+    String(env.OPERATOR_STATUS || env.NEXT_PUBLIC_OPERATOR_STATUS || '').trim() ||
+    'Физическое лицо — плательщик налога на профессиональный доход (самозанятый)';
+  const operatorStatusEn =
+    String(env.OPERATOR_STATUS_EN || env.NEXT_PUBLIC_OPERATOR_STATUS_EN || '').trim() ||
+    'Self-employed individual data controller (Russian Federation)';
+  const operatorInn = String(env.OPERATOR_INN || env.NEXT_PUBLIC_OPERATOR_INN || '')
+    .trim()
+    .replace(/[^\d]/g, '')
+    .slice(0, 12);
+  const privacyEmail =
+    String(env.PRIVACY_EMAIL || env.NEXT_PUBLIC_PRIVACY_EMAIL || contactEmail).trim() || contactEmail;
 
   return {
     siteUrl,
     brandName,
     contactEmail,
+    privacyEmail,
+    operatorName,
+    operatorStatus,
+    operatorStatusEn,
+    operatorInn,
     yandexVerification,
     googleVerification,
     yandexMetrikaId,

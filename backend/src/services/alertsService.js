@@ -11,7 +11,7 @@ import { redis } from '../db/redis.js';
 import { aggregateFlightSearch } from './searchAggregator.js';
 import { getLiveFxRates } from './currencyService.js';
 import { rankFlights } from './rankingService.js';
-import { getUserLanguage } from './userPrefsService.js';
+import { CURRENT_CONSENT_VERSION, getUserLanguage, recordUserConsent } from './userPrefsService.js';
 import { logger } from '../utils/logger.js';
 
 const MAX_ALERTS_PER_USER = 10;
@@ -20,6 +20,18 @@ const NOTIFY_COOLDOWN_HOURS = 12;
 // Fallback-хранилище в памяти (для тестов/локального запуска без PostgreSQL)
 let memorySeq = 1;
 const memoryAlerts = new Map();
+
+export function clearMemoryAlertsForUser(telegramId) {
+  const tgId = Number(telegramId);
+  let removed = 0;
+  for (const [id, alert] of memoryAlerts.entries()) {
+    if (alert.telegramId === tgId) {
+      memoryAlerts.delete(id);
+      removed += 1;
+    }
+  }
+  return removed;
+}
 
 function normalizeRow(row) {
   if (!row) return null;
@@ -69,6 +81,8 @@ export async function createOrUpdateAlert({
   destination,
   departureDate,
   targetPriceRub,
+  consentAccepted = false,
+  consentVersion = CURRENT_CONSENT_VERSION,
   hints = {},
 }) {
   const tgId = Number(telegramId);
@@ -80,14 +94,29 @@ export async function createOrUpdateAlert({
   if (pool) {
     const { shard, pool: targetPool } = await requireUserShard(tgId, hints);
 
-    // Фиксируем домашний шард пользователя в users при первом создании подписки
-    await targetPool
-      .query(
-        `INSERT INTO users (telegram_id, data_residency) VALUES ($1, $2)
-         ON CONFLICT (telegram_id) DO NOTHING`,
-        [tgId, shard]
-      )
-      .catch(() => {});
+    // Фиксируем домашний шард пользователя (и при наличии — факт согласия по ст. 9 152-ФЗ)
+    if (consentAccepted) {
+      const cleanVersion = String(consentVersion || CURRENT_CONSENT_VERSION).trim().slice(0, 32);
+      await targetPool
+        .query(
+          `INSERT INTO users (telegram_id, username, data_residency, consent_accepted_at, consent_version)
+           VALUES ($1, NULL, $2, NOW(), $3)
+           ON CONFLICT (telegram_id) DO UPDATE
+           SET username = NULL,
+               consent_accepted_at = COALESCE(users.consent_accepted_at, NOW()),
+               consent_version = $3`,
+          [tgId, shard, cleanVersion]
+        )
+        .catch(() => {});
+    } else {
+      await targetPool
+        .query(
+          `INSERT INTO users (telegram_id, username, data_residency) VALUES ($1, NULL, $2)
+           ON CONFLICT (telegram_id) DO NOTHING`,
+          [tgId, shard]
+        )
+        .catch(() => {});
+    }
 
     // Если подписка на этот же маршрут и дату уже есть — обновляем целевую цену
     const existing = await targetPool.query(
@@ -129,6 +158,9 @@ export async function createOrUpdateAlert({
   }
 
   // Fallback в памяти
+  if (consentAccepted) {
+    await recordUserConsent(tgId, { version: consentVersion, hints });
+  }
   const allForUser = Array.from(memoryAlerts.values()).filter((a) => a.telegramId === tgId && a.isActive);
   const existingMem = allForUser.find(
     (a) => a.origin === o && a.destination === d && a.departureDate === dep

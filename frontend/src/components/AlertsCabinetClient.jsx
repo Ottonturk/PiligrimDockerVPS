@@ -23,6 +23,9 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
   const [busyId, setBusyId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editPrice, setEditPrice] = useState('');
+  const [confirmErase, setConfirmErase] = useState(false);
+  const [erasingData, setErasingData] = useState(false);
+  const [erasedNotice, setErasedNotice] = useState('');
 
   const loadAlerts = useCallback(async () => {
     if (!hasVerifiedInitData || !initData) {
@@ -113,6 +116,31 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
     }
   };
 
+  const handleEraseAllData = async () => {
+    if (!initData) return;
+    setErasingData(true);
+    setError('');
+    setErasedNotice('');
+    try {
+      const res = await fetch('/api/v1/users/me', {
+        method: 'DELETE',
+        headers: { 'X-Telegram-Init-Data': initData },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || dict.errDeleteData);
+      } else {
+        setAlerts([]);
+        setConfirmErase(false);
+        setErasedNotice(dict.deleteDataDone);
+      }
+    } catch {
+      setError(dict.errDeleteData);
+    } finally {
+      setErasingData(false);
+    }
+  };
+
   if (!hasVerifiedInitData) {
     const botLink = buildAlertsCabinetBotLink(botUsername);
     return (
@@ -167,6 +195,20 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
           style={{ borderColor: 'var(--accent-red)', color: 'var(--accent-red)', marginBottom: '14px' }}
         >
           {error}
+        </div>
+      )}
+
+      {erasedNotice && (
+        <div
+          className="card"
+          style={{
+            borderColor: 'var(--accent-green)',
+            background: 'var(--accent-green-bg)',
+            color: 'var(--accent-green)',
+            marginBottom: '14px',
+          }}
+        >
+          {erasedNotice}
         </div>
       )}
 
@@ -284,6 +326,50 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
           })}
         </div>
       )}
+
+      <div className="card privacy-erase-card">
+        <h3 style={{ margin: '0 0 6px', fontSize: '15px' }}>{dict.dataCardTitle}</h3>
+        <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+          {dict.dataCardText}{' '}
+          <Link href={localizePath('/consent', locale)}>{dict.consentCheckboxLink}</Link>
+          {' · '}
+          <Link href={localizePath('/privacy', locale)}>{dict.consentPrivacyLink}</Link>
+        </p>
+
+        {!confirmErase ? (
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            onClick={() => setConfirmErase(true)}
+            disabled={erasingData}
+          >
+            {dict.deleteDataBtn}
+          </button>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--accent-red)' }}>
+              {dict.deleteDataConfirmPrompt}
+            </span>
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              style={{ background: 'var(--accent-red)', borderColor: 'var(--accent-red)' }}
+              disabled={erasingData}
+              onClick={handleEraseAllData}
+            >
+              {erasingData ? dict.deleteDataBusy : dict.deleteDataConfirmBtn}
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              disabled={erasingData}
+              onClick={() => setConfirmErase(false)}
+            >
+              {dict.cancelBtn}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

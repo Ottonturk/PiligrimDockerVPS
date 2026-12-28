@@ -45,6 +45,10 @@ export default function CookieConsentBanner() {
           <Link href={localizePath('/analytics', locale)} onClick={() => setVisible(false)}>
             {dict.moreLink}
           </Link>
+          {' · '}
+          <Link href={localizePath('/privacy', locale)} onClick={() => setVisible(false)}>
+            {dict.privacyLink}
+          </Link>
         </div>
         <div className="cookie-banner__actions">
           <button
