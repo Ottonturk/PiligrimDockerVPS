@@ -30,6 +30,11 @@ import {
   searchLocations,
 } from '../src/services/locationsService.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../src/services/searchAggregator.js';
+import {
+  buildKupibiletSearchUrl,
+  buildTripComSearchUrl,
+  getConfiguredComparisonPartners,
+} from '../src/services/partnerComparisons.js';
 
 test('parseIsoDurationToMinutes and minutesToIsoDuration round-trip cleanly', () => {
   assert.equal(parseIsoDurationToMinutes('PT3H45M'), 225);
@@ -521,6 +526,98 @@ test('dbRouter resolves RU vs GLOBAL residency shards deterministically without 
   assert.equal(sanitized.initData, '[REDACTED]');
 });
 
+test('partnerComparisons builds Kupibilet (cpa.kupibilet.ru) and Trip.com (Travelpayouts) links safely when enabled', () => {
+  // По умолчанию выключены — ничего не возвращается и старая выдача не меняется
+  assert.deepEqual(
+    getConfiguredComparisonPartners(
+      { origin: 'MOW', destination: 'IST', departureDate: '2027-07-15', adults: 1 },
+      {}
+    ),
+    []
+  );
+
+  // Если флаг включён, но креды не заданы — битые/немонетизированные ссылки не отдаются
+  assert.deepEqual(
+    getConfiguredComparisonPartners(
+      { origin: 'MOW', destination: 'IST', departureDate: '2027-07-15', adults: 1 },
+      { ENABLE_KUPIBILET: 'true', ENABLE_TRIP_COM: 'true' }
+    ),
+    []
+  );
+
+  // Купибилет через partnerCode (туда и туда-обратно)
+  const kbOneWay = buildKupibiletSearchUrl({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2027-07-15',
+    partnerCode: 'piligrim_cpa',
+    subId: 'cmp_kb_web_MOW_IST',
+  });
+  assert.equal(
+    kbOneWay,
+    'https://www.kupibilet.ru/search/MOW-IST/15072027?partnerCode=piligrim_cpa&subCode=cmp_kb_web_MOW_IST'
+  );
+
+  const kbRoundTrip = buildKupibiletSearchUrl({
+    origin: 'MOW',
+    destination: 'TYO',
+    departureDate: '2027-07-15',
+    returnDate: '2027-07-25',
+    adults: 2,
+    partnerCode: 'piligrim_cpa',
+  });
+  assert.ok(kbRoundTrip.includes('/MOW-TYO/15072027/25072027'));
+  assert.ok(kbRoundTrip.includes('adults=2'));
+
+  // Купибилет через кастомный шаблон cpa.kupibilet.ru
+  const kbCpa = buildKupibiletSearchUrl({
+    origin: 'LED',
+    destination: 'AER',
+    departureDate: '2027-08-10',
+    partnerCode: 'kp999',
+    subId: 'test_sub',
+    template: 'https://cpa.kupibilet.ru/click?partner={partnerCode}&from={origin}&to={destination}&date={departureDate}&sub={subId}',
+  });
+  assert.equal(
+    kbCpa,
+    'https://cpa.kupibilet.ru/click?partner=kp999&from=LED&to=AER&date=2027-08-10&sub=test_sub'
+  );
+
+  // Trip.com через Travelpayouts tp.media
+  const tripUrl = buildTripComSearchUrl({
+    origin: 'MOW',
+    destination: 'TYO',
+    departureDate: '2027-07-15',
+    returnDate: '2027-07-25',
+    adults: 1,
+    marker: '813511',
+    trs: '12345',
+    tpProgramId: '4114',
+    subId: 'cmp_trip_web_MOW_TYO',
+  });
+  assert.ok(tripUrl.startsWith('https://tp.media/r?'));
+  assert.ok(tripUrl.includes('marker=813511'));
+  assert.ok(tripUrl.includes('p=4114'));
+  assert.ok(decodeURIComponent(tripUrl).includes('https://www.trip.com/flights/showfarefirst?'));
+
+  // Оба провайдера одновременно при включённых флагах
+  const enabledBoth = getConfiguredComparisonPartners(
+    { origin: 'MOW', destination: 'TYO', departureDate: '2027-07-15', adults: 1, userSource: 'web' },
+    {
+      ENABLE_KUPIBILET: 'true',
+      KUPIBILET_PARTNER_CODE: 'piligrim_cpa',
+      ENABLE_TRIP_COM: 'true',
+      TRIP_COM_TP_P_ID: '4114',
+      TRAVELPAYOUTS_MARKER: '813511',
+    }
+  );
+  assert.equal(enabledBoth.length, 2);
+  assert.deepEqual(
+    enabledBoth.map((p) => p.marketplace),
+    ['kupibilet', 'tripcom']
+  );
+});
+
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
   const port = 3198;
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -819,6 +916,81 @@ test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:tok
     });
     assert.equal(afterEraseAlertsRes.status, 200);
     assert.equal((await afterEraseAlertsRes.json()).total, 0);
+  } finally {
+    proc.kill('SIGTERM');
+  }
+});
+
+test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POST, SSE, and /go/:token when enabled', async () => {
+  const port = 3199;
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const proc = spawn(process.execPath, ['src/index.js'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DATABASE_URL: '',
+      REDIS_URL: '',
+      ENABLE_AMADEUS: 'false',
+      TRAVELPAYOUTS_ENV: 'mock',
+      TRAVELPAYOUTS_MARKER: '813511',
+      ENABLE_KUPIBILET: 'true',
+      KUPIBILET_PARTNER_CODE: 'piligrim_cpa',
+      ENABLE_TRIP_COM: 'true',
+      TRIP_COM_TP_P_ID: '4114',
+      FX_AUTO_SYNC: 'false',
+      DOMAIN_NAME: baseUrl,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  try {
+    await waitForHealth(baseUrl, proc);
+
+    // 1. POST /api/v1/search отдаёт и Aviasales-выдачу, и оба партнёра сравнения с /go/:token
+    const searchRes = await fetch(`${baseUrl}/api/v1/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: 'MOW',
+        destination: 'TYO',
+        departureDate: '2027-07-15',
+        adults: 1,
+      }),
+    });
+    assert.equal(searchRes.status, 200);
+    const data = await searchRes.json();
+    assert.ok(data.items.length > 0);
+    assert.ok(data.liveSearchRedirectUrl.startsWith(`${baseUrl}/go/`));
+    assert.equal(data.partnerComparisons.length, 2);
+
+    const kb = data.partnerComparisons.find((p) => p.marketplace === 'kupibilet');
+    const trip = data.partnerComparisons.find((p) => p.marketplace === 'tripcom');
+    assert.ok(kb?.redirectUrl?.startsWith(`${baseUrl}/go/`));
+    assert.ok(trip?.redirectUrl?.startsWith(`${baseUrl}/go/`));
+
+    // 2. /go/:token редиректит 302 с noindex/no-store на kupibilet.ru и tp.media (Trip.com)
+    const kbRedir = await fetch(kb.redirectUrl, { redirect: 'manual' });
+    assert.equal(kbRedir.status, 302);
+    assert.equal(kbRedir.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.ok(kbRedir.headers.get('location').startsWith('https://www.kupibilet.ru/search/MOW-TYO/15072027'));
+
+    const tripRedir = await fetch(trip.redirectUrl, { redirect: 'manual' });
+    assert.equal(tripRedir.status, 302);
+    assert.equal(tripRedir.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.ok(tripRedir.headers.get('location').startsWith('https://tp.media/r?'));
+
+    // 3. SSE /api/v1/search/stream отдаёт partnerComparisons в событии done
+    const sseRes = await fetch(
+      `${baseUrl}/api/v1/search/stream?origin=MOW&destination=TYO&departureDate=2027-07-15&adults=1`
+    );
+    assert.equal(sseRes.status, 200);
+    const sseText = await sseRes.text();
+    const doneMatch = sseText.match(/event: done\ndata: (.+)\n/);
+    assert.ok(doneMatch, 'SSE stream must emit done event');
+    const donePayload = JSON.parse(doneMatch[1]);
+    assert.equal(donePayload.partnerComparisons.length, 2);
   } finally {
     proc.kill('SIGTERM');
   }
