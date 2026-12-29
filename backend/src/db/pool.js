@@ -159,7 +159,11 @@ export async function initDb() {
   }
 
   if (pool) {
-    await pool.query(SCHEMA_SQL);
+    try {
+      await pool.query(SCHEMA_SQL);
+    } catch (err) {
+      console.error('Global PostgreSQL shard init warning:', err.message);
+    }
   }
 
   if (ruPool) {

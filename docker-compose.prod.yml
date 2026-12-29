@@ -59,6 +59,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      # По умолчанию доступен только локально (127.0.0.1).
+      # Для схемы Active-Active (Москва <-> США) задайте WG_US_IP=10.10.0.2 в .env — строго внутри WireGuard!
+      - "${WG_US_IP:-127.0.0.1}:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
