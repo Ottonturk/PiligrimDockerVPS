@@ -1,0 +1,211 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: piligrim-production-alerts
+    folder: Piligrim Flights
+    interval: 1m
+    rules:
+      - uid: piligrim_edge_5xx_spike
+        title: Edge 5xx Spike (>5 in 5m)
+        condition: B
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: 'sum(count_over_time({service="edge-nginx"} | json | status >= 500 [5m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: '__expr__'
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: max
+                  type: query
+              datasource:
+                type: '__expr__'
+                uid: '__expr__'
+              expression: A
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 1m
+        annotations:
+          summary: 'Всплеск 5xx ошибок на московском edge-nginx (>5 за 5 минут). Проверьте /explore в Grafana.'
+        labels:
+          severity: critical
+          component: edge-nginx
+
+      - uid: piligrim_backend_error_spike
+        title: Backend Error Spike (>5 in 5m)
+        condition: B
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: 'sum(count_over_time({service="backend", level="error"}[5m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: '__expr__'
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: max
+                  type: query
+              datasource:
+                type: '__expr__'
+                uid: '__expr__'
+              expression: A
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 1m
+        annotations:
+          summary: 'Более 5 ошибок level=error в backend за 5 минут. Проверьте логи backend в Grafana.'
+        labels:
+          severity: warning
+          component: backend
+
+      - uid: piligrim_ru_db_circuit_open
+        title: RU PostgreSQL Shard Circuit Open (152-FZ)
+        condition: B
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: 'sum(count_over_time({service="backend"} |= "circuit_open" [5m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: '__expr__'
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: max
+                  type: query
+              datasource:
+                type: '__expr__'
+                uid: '__expr__'
+              expression: A
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        annotations:
+          summary: 'Сработал circuit breaker RU-шарда PostgreSQL (piligrim-postgres-ru). Проверьте WireGuard и БД в Москве.'
+        labels:
+          severity: critical
+          component: db-ru-shard
+
+      - uid: piligrim_bot_errors
+        title: Telegram Bot Errors (>3 in 15m)
+        condition: B
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: loki
+            model:
+              editorMode: code
+              expr: 'sum(count_over_time({service="bot", level=~"error|warn"}[15m]))'
+              queryType: range
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: '__expr__'
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 3
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    params: []
+                    type: max
+                  type: query
+              datasource:
+                type: '__expr__'
+                uid: '__expr__'
+              expression: A
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 1m
+        annotations:
+          summary: 'Ошибки Telegram-бота (@PilgrimTravel_bot): более 3 предупреждений/ошибок за 15 минут.'
+        labels:
+          severity: warning
+          component: bot

@@ -95,6 +95,76 @@ iptables -I DOCKER-USER -p tcp --dport 8443 ! -s 194.58.90.227 -j DROP
 
 ---
 
+## Шаг 5. Алерты Grafana → Telegram (через WireGuard-ретранслятор на США)
+
+Поскольку с московского VPS `194.58.90.227` домен `api.telegram.org` напрямую недоступен, Grafana шлёт Webhook-алерты по шифрованному WireGuard на лёгкий ретранслятор **`grafana-tg-relay.mjs`** (`10.10.0.2:9099`, 0 зависимостей, ~15 МБ RAM) на США `38.180.136.10`, который мгновенно доставляет их админу в Telegram.
+
+Автоматически подключаются **4 правила** (`ops/monitoring/grafana/provisioning/alerting/`):
+- **Edge 5xx Spike** (`>5` ошибок 5xx на `edge-nginx` за 5 мин)
+- **Backend Error Spike** (`>5` `level=error` на `backend` за 5 мин)
+- **RU PostgreSQL Shard Circuit Open** (любое событие `circuit_open` RU-шарда 152-ФЗ)
+- **Telegram Bot Errors** (`>3` ошибок/варнингов бота за 15 мин)
+
+### 5.1. Запустите ретранслятор на США (`38.180.136.10`)
+```bash
+mkdir -p /opt/piligrim-monitoring
+curl -fsSL https://raw.githubusercontent.com/Ottonturk/PiligrimDockerVPS/main/ops/monitoring/grafana-tg-relay.mjs \
+  -o /opt/piligrim-monitoring/grafana-tg-relay.mjs
+chmod +x /opt/piligrim-monitoring/grafana-tg-relay.mjs
+
+# Сгенерируйте общий секрет и возьмите TELEGRAM_BOT_TOKEN / ADMIN_TELEGRAM_IDS из /opt/piligrim-vps/.env
+RELAY_SECRET=$(openssl rand -hex 20)
+BOT_TOKEN=$(grep -E '^TELEGRAM_BOT_TOKEN=' /opt/piligrim-vps/.env | cut -d= -f2-)
+ADMINS=$(grep -E '^ADMIN_TELEGRAM_IDS=' /opt/piligrim-vps/.env | cut -d= -f2-)
+
+printf "BIND_HOST=10.10.0.2\nBIND_PORT=9099\nALERT_RELAY_SECRET=%s\nTELEGRAM_BOT_TOKEN=%s\nADMIN_TELEGRAM_IDS=%s\nLOGS_URL=https://logs.piligrim.io\n" \
+  "$RELAY_SECRET" "$BOT_TOKEN" "$ADMINS" > /opt/piligrim-monitoring/relay.env
+chmod 600 /opt/piligrim-monitoring/relay.env
+echo "СОХРАНИТЕ ДЛЯ МОСКВЫ -> ALERT_RELAY_SECRET=${RELAY_SECRET}"
+
+cat > /etc/systemd/system/piligrim-grafana-tg-relay.service << 'EOF'
+[Unit]
+Description=Piligrim Grafana to Telegram Alert Relay (WireGuard only)
+After=network-online.target wg-quick@wg0.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+EnvironmentFile=/opt/piligrim-monitoring/relay.env
+ExecStart=/usr/bin/node /opt/piligrim-monitoring/grafana-tg-relay.mjs
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now piligrim-grafana-tg-relay.service
+systemctl status piligrim-grafana-tg-relay.service --no-pager
+```
+
+### 5.2. Подключите секрет в Grafana на Москве (`194.58.90.227`) и сделайте тест
+Подставьте `<RELAY_SECRET>` из предыдущего шага:
+```bash
+cd /opt/piligrim-edge/repo && git pull --ff-only
+cd ops/monitoring
+printf "ALERT_RELAY_URL=http://10.10.0.2:9099/grafana-alert\nALERT_RELAY_SECRET=<ВСТАВЬТЕ_RELAY_SECRET>\n" >> .env
+docker compose -f docker-compose.moscow.yml up -d --force-recreate grafana
+
+# 1. Проверка доступности ретранслятора по WireGuard
+curl -sS http://10.10.0.2:9099/health && echo ""
+
+# 2. Живой тест доставки уведомления в ваш Telegram
+RELAY_SEC=$(grep -E '^ALERT_RELAY_SECRET=' .env | cut -d= -f2-)
+curl -sS -X POST http://10.10.0.2:9099/grafana-alert \
+  -H "Authorization: Bearer ${RELAY_SEC}" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"firing","title":"Тест алертов Grafana -> Telegram","commonLabels":{"severity":"warning"},"alerts":[{"status":"firing","labels":{"alertname":"Test Alert","severity":"warning"},"annotations":{"summary":"Связка Grafana (Москва) -> WireGuard -> Telegram (США) работает!"}}]}' && echo ""
+```
+Вам мгновенно придёт тестовое уведомление в Telegram от `@PilgrimTravel_bot`! Также все 4 правила появятся в **`https://logs.piligrim.io/alerting/list`**.
+
+---
+
 ## Проверка работы и расхода памяти
 
 - **На Москве (`194.58.90.227`):**

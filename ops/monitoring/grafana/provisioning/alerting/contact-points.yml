@@ -1,0 +1,15 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: telegram-relay
+    receivers:
+      - uid: piligrim-tg-webhook
+        type: webhook
+        settings:
+          url: $ALERT_RELAY_URL
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $ALERT_RELAY_SECRET
+          maxAlerts: 10
+        disableResolveMessage: false

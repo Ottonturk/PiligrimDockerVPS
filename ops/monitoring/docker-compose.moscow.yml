@@ -34,6 +34,8 @@ services:
       - GF_SERVER_ROOT_URL=https://${LOGS_DOMAIN:-logs.piligrim.io}
       - GF_ANALYTICS_REPORTING_ENABLED=false
       - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - ALERT_RELAY_URL=${ALERT_RELAY_URL:-http://10.10.0.2:9099/grafana-alert}
+      - ALERT_RELAY_SECRET=${ALERT_RELAY_SECRET:-change_me_alert_relay}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
