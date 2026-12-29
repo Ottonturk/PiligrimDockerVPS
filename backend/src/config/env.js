@@ -11,6 +11,8 @@ const defaultAllowedRedirectHosts = [
   'tp.media',
   'tp.st',
   'trip.com',
+  'kupibilet.ru',
+  'cpa.kupibilet.ru',
   'travel.yandex.ru',
   'kiwi.com',
 ];

@@ -425,4 +425,8 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
   assert.equal(opSeo.operatorInn, '770123456789');
   assert.equal(opSeo.privacyEmail, 'privacy@piligrim.io');
   assert.ok(opSeo.operatorStatus.includes('налога на профессиональный доход'));
+
+  // Partner comparison dictionary labels (RU + EN-GB)
+  assert.ok(getDictionary('ru').searchPage.compareAlsoTitle.includes('партнёров'));
+  assert.ok(getDictionary('en').searchPage.compareAlsoTitle.includes('partner'));
 });

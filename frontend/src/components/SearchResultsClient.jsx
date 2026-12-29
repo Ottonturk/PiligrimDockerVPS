@@ -105,6 +105,7 @@ export default function SearchResultsClient({
   const [manualRefreshTick, setManualRefreshTick] = useState(0);
   const [rawFlights, setRawFlights] = useState([]);
   const [liveFallback, setLiveFallback] = useState(null);
+  const [partnerComparisons, setPartnerComparisons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [streamStatus, setStreamStatus] = useState('');
   const [error, setError] = useState('');
@@ -131,6 +132,7 @@ export default function SearchResultsClient({
     setLoading(true);
     setError('');
     setLiveFallback(null);
+    setPartnerComparisons([]);
     setStreamStatus(forceRefresh ? dict.statusRefreshing : dict.statusQuerying);
 
     const query = new URLSearchParams({
@@ -179,6 +181,7 @@ export default function SearchResultsClient({
               isWhiteLabel: Boolean(data.liveSearchIsWhiteLabel),
             });
           }
+          setPartnerComparisons(Array.isArray(data.partnerComparisons) ? data.partnerComparisons : []);
           setStreamStatus('');
         }
       } catch {
@@ -225,6 +228,9 @@ export default function SearchResultsClient({
             label: donePayload.liveSearchLabel || 'Aviasales',
             isWhiteLabel: Boolean(donePayload.liveSearchIsWhiteLabel),
           });
+        }
+        if (Array.isArray(donePayload?.partnerComparisons)) {
+          setPartnerComparisons(donePayload.partnerComparisons);
         }
       } catch {}
       setLoading(false);
@@ -308,6 +314,48 @@ export default function SearchResultsClient({
     }
     return min;
   }, [rawFlights]);
+
+  const renderPartnerComparisons = (placement) => {
+    if (!partnerComparisons || partnerComparisons.length === 0) return null;
+    return (
+      <div className="partner-compare-bar">
+        <span className="partner-compare-bar__title">{dict.compareAlsoTitle}</span>
+        <div className="partner-compare-list">
+          {partnerComparisons.map((partner) => {
+            const label = locale === 'en' ? partner.labelEn : partner.labelRu;
+            const badge = locale === 'en' ? partner.badgeEn : partner.badgeRu;
+            return (
+              <a
+                key={partner.id}
+                href={partner.redirectUrl}
+                target="_blank"
+                rel="nofollow sponsored noopener noreferrer"
+                className="partner-compare-btn"
+                onClick={(e) => {
+                  trackGoal('partner_clickout', {
+                    marketplace: partner.marketplace,
+                    origin,
+                    destination,
+                    placement,
+                    locale,
+                  });
+                  if (isTma) {
+                    e.preventDefault();
+                    openPartnerLink(partner.redirectUrl);
+                  }
+                }}
+              >
+                <span className="partner-compare-btn__label">
+                  {dict.comparePartnerPrefix} {label} →
+                </span>
+                {badge && <span className="partner-compare-btn__badge">{badge}</span>}
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   if (!origin || !destination || !departureDate) {
     return (
@@ -533,6 +581,7 @@ export default function SearchResultsClient({
                 {dict.showAllLiveBtn} ({liveFallback.label}) →
               </a>
             )}
+            {renderPartnerComparisons('empty_state')}
           </div>
         ) : (
           <>
@@ -542,36 +591,41 @@ export default function SearchResultsClient({
               ))}
             </div>
 
-            {!loading && liveFallback?.url && (
-              <div className="card live-fallback-card">
-                <div>
-                  <h3 className="live-fallback-card__title">
-                    {dict.liveFallbackTitlePrefix} {formatShortDate(departureDate, locale)}?
-                  </h3>
-                  <p className="live-fallback-card__text">{dict.liveFallbackText}</p>
-                </div>
-                <a
-                  href={liveFallback.url}
-                  target="_blank"
-                  rel="nofollow sponsored noopener noreferrer"
-                  className="btn btn--primary"
-                  style={{ flexShrink: 0 }}
-                  onClick={(e) => {
-                    trackGoal('whitelabel_clickout', {
-                      origin,
-                      destination,
-                      isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
-                      placement: 'results_footer',
-                      locale,
-                    });
-                    if (isTma) {
-                      e.preventDefault();
-                      openPartnerLink(liveFallback.url);
-                    }
-                  }}
-                >
-                  {dict.liveFallbackBtn} ({liveFallback.label}) →
-                </a>
+            {!loading && (liveFallback?.url || partnerComparisons.length > 0) && (
+              <div className="card live-fallback-card live-fallback-card--stacked">
+                {liveFallback?.url && (
+                  <div className="live-fallback-card__top">
+                    <div>
+                      <h3 className="live-fallback-card__title">
+                        {dict.liveFallbackTitlePrefix} {formatShortDate(departureDate, locale)}?
+                      </h3>
+                      <p className="live-fallback-card__text">{dict.liveFallbackText}</p>
+                    </div>
+                    <a
+                      href={liveFallback.url}
+                      target="_blank"
+                      rel="nofollow sponsored noopener noreferrer"
+                      className="btn btn--primary"
+                      style={{ flexShrink: 0 }}
+                      onClick={(e) => {
+                        trackGoal('whitelabel_clickout', {
+                          origin,
+                          destination,
+                          isWhiteLabel: Boolean(liveFallback.isWhiteLabel),
+                          placement: 'results_footer',
+                          locale,
+                        });
+                        if (isTma) {
+                          e.preventDefault();
+                          openPartnerLink(liveFallback.url);
+                        }
+                      }}
+                    >
+                      {dict.liveFallbackBtn} ({liveFallback.label}) →
+                    </a>
+                  </div>
+                )}
+                {renderPartnerComparisons('results_footer')}
               </div>
             )}
           </>

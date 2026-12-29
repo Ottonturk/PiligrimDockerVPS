@@ -170,6 +170,8 @@ export const DICTIONARIES = {
       liveFallbackText:
         'Выше показаны лучшие найденные в быстром кэше тарифы. Откройте полный живой поиск, чтобы увидеть все доступные вылеты, стыковки и наличие мест в реальном времени — без наценок и комиссий.',
       liveFallbackBtn: 'Все живые рейсы',
+      compareAlsoTitle: 'Сравнить цены также у партнёров:',
+      comparePartnerPrefix: 'Проверить на',
       errSearchFailed: 'Не удалось выполнить поиск рейсов.',
       errServerUnavailable: 'Сервер поиска временно недоступен. Попробуйте обновить страницу.',
       nearbyTitle: 'Соседние даты (±3 дня)',
@@ -476,6 +478,8 @@ export const DICTIONARIES = {
       liveFallbackText:
         'The list above shows the best fares found in our quick cache. Open the full live search to view every available departure, connection, and real-time seat availability — with no mark-ups.',
       liveFallbackBtn: 'All live flights',
+      compareAlsoTitle: 'Also compare fares on partner sites:',
+      comparePartnerPrefix: 'Check on',
       errSearchFailed: 'Could not complete the flight search.',
       errServerUnavailable: 'The search service is temporarily unavailable. Please refresh the page.',
       nearbyTitle: 'Nearby dates (±3 days)',

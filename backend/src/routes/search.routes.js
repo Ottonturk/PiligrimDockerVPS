@@ -7,6 +7,7 @@ import { logger } from '../utils/logger.js';
 import { getRequestResidencyHint, resolveUserShard } from '../db/dbRouter.js';
 import { aggregateFlightSearch, getEnabledProviderKeys } from '../services/searchAggregator.js';
 import { buildLiveSearchFallback } from '../adapters/travelpayoutsAdapter.js';
+import { createPartnerComparisonRedirects } from '../services/partnerComparisons.js';
 import { getLiveFxRates } from '../services/currencyService.js';
 import { rankFlights } from '../services/rankingService.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
@@ -218,12 +219,12 @@ function upsertTelegramUser(actor, paymentRegion, req) {
   if (!pool || !actor?.telegramId) return;
   const safeRegion = paymentRegion === 'GLOBAL' ? 'GLOBAL' : 'RU';
   const hints = { ...getRequestResidencyHint(req), paymentRegion: safeRegion };
+  // Обновляем регион только для уже существующих (давших согласие) пользователей (152-ФЗ ст. 9)
   resolveUserShard(actor.telegramId, hints)
-    .then(({ shard, pool: targetPool }) =>
+    .then(({ pool: targetPool }) =>
       targetPool?.query(
-        `INSERT INTO users (telegram_id, region, data_residency) VALUES ($1, $2, $3)
-         ON CONFLICT (telegram_id) DO UPDATE SET region = EXCLUDED.region`,
-        [actor.telegramId, safeRegion, shard]
+        `UPDATE users SET region = $2 WHERE telegram_id = $1`,
+        [actor.telegramId, safeRegion]
       )
     )
     .catch(() => {});
@@ -271,7 +272,7 @@ router.post('/', rateLimiter, async (req, res) => {
     const slice = ranked.slice((safePage - 1) * params.pageSize, safePage * params.pageSize);
 
     const domain = (process.env.DOMAIN_NAME || config.domainName).replace(/\/$/, '');
-    const [items, liveFallback] = await Promise.all([
+    const [items, liveFallback, partnerComparisons] = await Promise.all([
       attachRedirectTokens(slice, {
         domain,
         actor: req.actor,
@@ -280,6 +281,15 @@ router.post('/', rateLimiter, async (req, res) => {
         departureDate: params.departureDate,
       }),
       createLiveSearchRedirect({
+        domain,
+        actor: req.actor,
+        origin: params.origin,
+        destination: params.destination,
+        departureDate: params.departureDate,
+        returnDate: params.returnDate,
+        adults: params.adults,
+      }),
+      createPartnerComparisonRedirects({
         domain,
         actor: req.actor,
         origin: params.origin,
@@ -297,6 +307,7 @@ router.post('/', rateLimiter, async (req, res) => {
       resultsCount: total,
       durationMs: Date.now() - searchStartedAt,
       userSource: req.actor?.source || 'web',
+      transport: 'post',
     });
 
     return res.json({
@@ -310,6 +321,7 @@ router.post('/', rateLimiter, async (req, res) => {
       },
       activeProviders: getEnabledProviderKeys(),
       ...liveFallback,
+      partnerComparisons,
       page: safePage,
       pageSize: params.pageSize,
       totalPages,
@@ -331,7 +343,8 @@ router.get('/stream', rateLimiter, async (req, res) => {
     return res.status(400).json({ error });
   }
 
-  upsertTelegramUser(req.actor, params.paymentRegion);
+  upsertTelegramUser(req.actor, params.paymentRegion, req);
+  const searchStartedAt = Date.now();
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -401,17 +414,40 @@ router.get('/stream', rateLimiter, async (req, res) => {
         fxRates,
       }).length;
 
-      const liveFallback = await createLiveSearchRedirect({
-        domain,
-        actor: req.actor,
+      const [liveFallback, partnerComparisons] = await Promise.all([
+        createLiveSearchRedirect({
+          domain,
+          actor: req.actor,
+          origin: params.origin,
+          destination: params.destination,
+          departureDate: params.departureDate,
+          returnDate: params.returnDate,
+          adults: params.adults,
+        }),
+        createPartnerComparisonRedirects({
+          domain,
+          actor: req.actor,
+          origin: params.origin,
+          destination: params.destination,
+          departureDate: params.departureDate,
+          returnDate: params.returnDate,
+          adults: params.adults,
+        }),
+      ]);
+
+      logger.info('flight_search', {
         origin: params.origin,
         destination: params.destination,
-        departureDate: params.departureDate,
-        returnDate: params.returnDate,
-        adults: params.adults,
+        hasReturn: Boolean(params.returnDate),
+        resultsCount: totalRanked,
+        durationMs: Date.now() - searchStartedAt,
+        userSource: req.actor?.source || 'web',
+        transport: 'sse',
       });
 
-      res.write(`event: done\ndata: ${JSON.stringify({ totalItems: totalRanked, ...liveFallback })}\n\n`);
+      res.write(
+        `event: done\ndata: ${JSON.stringify({ totalItems: totalRanked, ...liveFallback, partnerComparisons })}\n\n`
+      );
       res.end();
     }
   } catch (err) {
