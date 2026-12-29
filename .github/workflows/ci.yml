@@ -168,7 +168,7 @@ jobs:
             if [ -f .env.moscow-app ]; then
               echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
               docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app pull
-              docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app up -d --remove-orphans
+              docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app up -d
               docker image prune -f
               docker logout ghcr.io || true
               echo "Moscow local full-stack updated."
