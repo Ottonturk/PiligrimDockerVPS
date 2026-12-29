@@ -130,11 +130,11 @@ curl -sSI "$REDIRECT_URL" | grep -iE "^http/|^location:|^x-robots-|^cache-contro
 
 ## 6. Обслуживание, обновление конфигов и быстрый откат
 
-### Автоматический сброс кэша Edge из GitHub Actions CI
-После каждого деплоя в `main` пайплайн `.github/workflows/ci.yml` может сам за 1 секунду очищать HTML-кэш `/var/cache/nginx/pages/*` на `194.58.90.227`. Для включения добавьте в **GitHub → Settings → Secrets and variables → Actions**:
+### Автоматическое обновление и сброс кэша Москвы из GitHub Actions CI
+После каждого деплоя в `main` пайплайн `.github/workflows/ci.yml` обновляет локальные контейнеры `backend`/`frontend` на Москве (при наличии `.env.moscow-app`, Вариант 3) и очищает HTML-кэш `/var/cache/nginx/pages/*` на `194.58.90.227`. Для работы достаточно:
 - `EDGE_VPS_HOST` = `194.58.90.227`
 - `EDGE_VPS_USER` = `root` (опционально, по умолчанию `root`)
-- `EDGE_VPS_SSH_KEY` = приватный SSH-ключ от `194.58.90.227` *(если на `194.58.90.227` добавлен тот же ключ, что в `VPS_SSH_KEY`, этот секрет можно не создавать)*
+- Добавить публичную часть рабочего `VPS_SSH_KEY` в `/root/.ssh/authorized_keys` на `194.58.90.227` (секрет `EDGE_VPS_SSH_KEY` можно не создавать — CI автоматически использует `VPS_SSH_KEY`).
 
 ### Обновить конфиг `edge-proxy` с GitHub и очистить кэш вручную
 ```bash
@@ -149,6 +149,7 @@ docker compose up -d --force-recreate edge-nginx
 В панели **reg.ru** верните `A`-записи `@` и `www` обратно на **`38.180.136.10`** — origin VPS продолжает работать 24/7 на порту `:443` со всеми данными (при возврате DNS Let's Encrypt на Origin автоматически обновит сертификат).
 
 ### Связанные инструкции
+- **Основной режим (Вариант 3 — локальный стек на Москве):** [MOSCOW_FULLSTACK.md](./MOSCOW_FULLSTACK.md)
 - RU-шард PostgreSQL + WireGuard: [WIREGUARD_RU_DB.md](./WIREGUARD_RU_DB.md)
-- Централизованные логи Grafana + Loki: [../ops/monitoring/README.md](../ops/monitoring/README.md)
+- Централизованные логи и алерты Grafana + Loki: [../ops/monitoring/README.md](../ops/monitoring/README.md)
 - Мониторинг Edge и DNS-failover: [../ops/edge-failover/README.md](../ops/edge-failover/README.md)

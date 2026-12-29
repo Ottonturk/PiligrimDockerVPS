@@ -141,6 +141,9 @@ EOF
 systemctl daemon-reload
 systemctl enable --now piligrim-grafana-tg-relay.service
 systemctl status piligrim-grafana-tg-relay.service --no-pager
+
+# Если на 38.180.136.10 включён ufw — откройте порт 9099 СТРОГО на интерфейсе WireGuard (wg0):
+ufw allow in on wg0 to any port 9099 proto tcp 2>/dev/null || true
 ```
 
 ### 5.2. Подключите секрет в Grafana на Москве (`194.58.90.227`) и сделайте тест
