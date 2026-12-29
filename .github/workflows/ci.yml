@@ -132,22 +132,24 @@ jobs:
             docker logout ghcr.io || true
           EOF
 
-      - name: Purge HTML page cache on Edge VPS (optional)
+      - name: Update Moscow Edge node & purge HTML page cache (optional)
         env:
           EDGE_VPS_HOST: ${{ secrets.EDGE_VPS_HOST }}
           EDGE_VPS_USER: ${{ secrets.EDGE_VPS_USER }}
           EDGE_VPS_SSH_KEY: ${{ secrets.EDGE_VPS_SSH_KEY }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
         run: |
           if [ -z "$EDGE_VPS_HOST" ]; then
-            echo "EDGE_VPS_HOST secret is not set; skipping Edge cache purge."
+            echo "EDGE_VPS_HOST secret is not set; skipping Moscow Edge update."
             exit 0
           fi
 
           EDGE_USER="${EDGE_VPS_USER:-root}"
           KEY_CONTENT="${EDGE_VPS_SSH_KEY:-$VPS_SSH_KEY}"
           if [ -z "$KEY_CONTENT" ]; then
-            echo "No SSH key available for Edge VPS; skipping Edge cache purge."
+            echo "No SSH key available for Moscow Edge VPS; skipping update."
             exit 0
           fi
 
@@ -155,8 +157,22 @@ jobs:
           printf "%s\n" "$KEY_CONTENT" > ~/.ssh/edge_key
           chmod 600 ~/.ssh/edge_key
 
-          # Очищаем только HTML-кэш страниц (/var/cache/nginx/pages/*);
-          # статику /_next/static/* с content-хэшами сохраняем, чтобы открытые вкладки не ловили 404.
-          ssh -i ~/.ssh/edge_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 "${EDGE_USER}@${EDGE_VPS_HOST}" \
-            'cd /opt/piligrim-edge/repo/edge-proxy && docker compose exec -T edge-nginx sh -c "rm -rf /var/cache/nginx/pages/*" && echo "Edge HTML page cache purged."' \
-            || echo "Warning: Edge cache purge failed (origin deploy succeeded; Edge TTL will refresh automatically within 15m)."
+          # Если на Москве активирован локальный стек (.env.moscow-app, Вариант 3 Active-Active),
+          # обновляем git-репозиторий и Docker-образы backend/frontend, а затем очищаем HTML-кэш страниц
+          # (статику /_next/static/* с content-хэшами сохраняем).
+          ssh -i ~/.ssh/edge_key -o StrictHostKeyChecking=no -o ConnectTimeout=10 "${EDGE_USER}@${EDGE_VPS_HOST}" << EOF || echo "Warning: Moscow Edge update failed (US Origin deploy succeeded)."
+            set -e
+            cd /opt/piligrim-edge/repo
+            git pull --ff-only || true
+            cd /opt/piligrim-edge/repo/edge-proxy
+            if [ -f .env.moscow-app ]; then
+              echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+              docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app pull
+              docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app up -d --remove-orphans
+              docker image prune -f
+              docker logout ghcr.io || true
+              echo "Moscow local full-stack updated."
+            fi
+            docker compose exec -T edge-nginx sh -c "rm -rf /var/cache/nginx/pages/*"
+            echo "Edge HTML page cache purged."
+          EOF

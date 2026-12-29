@@ -1,0 +1,64 @@
+# Локальный стек приложения на московском VPS (194.58.90.227, Вариант 3 Active-Active + 152-ФЗ).
+# Весь веб- и Telegram Mini App трафик РФ (frontend + backend + redis + postgres-ru) обрабатывается
+# строго внутри РФ (Москва, Reg.cloud), без транзита IP / X-Telegram-Init-Data через США.
+# Telegram-бот (@PilgrimTravel_bot) и GLOBAL-шард БД остаются на США (38.180.136.10).
+#
+# Запуск (см. подробную инструкцию в edge-proxy/MOSCOW_FULLSTACK.md):
+#   docker compose -f docker-compose.moscow-app.yml --env-file .env.moscow-app up -d
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: piligrim-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    command: redis-server --maxmemory 96mb --maxmemory-policy allkeys-lru --appendonly yes
+    volumes:
+      - moscow_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edge_net
+
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-ottonturk}/${REPO_NAME:-piligrimdockervps}-backend:latest
+    container_name: piligrim-backend
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file: .env.moscow-app
+    environment:
+      - REDIS_URL=redis://piligrim-redis:6379
+    expose:
+      - "3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - edge_net
+
+  frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-ottonturk}/${REPO_NAME:-piligrimdockervps}-frontend:latest
+    container_name: piligrim-frontend
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file: .env.moscow-app
+    environment:
+      - INTERNAL_BACKEND_URL=http://piligrim-backend:3000
+      - NEXT_PUBLIC_SITE_URL=${DOMAIN_NAME:-https://piligrim.io}
+    expose:
+      - "3000"
+    depends_on:
+      - backend
+    networks:
+      - edge_net
+
+volumes:
+  moscow_redis_data:
+
+networks:
+  edge_net:
+    external: true
+    name: edge-proxy_default
