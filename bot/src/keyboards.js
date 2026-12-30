@@ -94,15 +94,21 @@ export function buildSearchKeyboard({
     kb.row();
   }
 
-  // 5-й ряд: открыть полную выдачу в Mini App / Web (на языке пользователя) + Главная
+  // 5-й ряд: открыть полную выдачу в Mini App / Web (на языке пользователя) + Поделиться + Главная
   if (siteUrl && origin && destination && departureDate) {
     const searchPath = `/search?origin=${origin}&destination=${destination}&departureDate=${departureDate}&adults=1`;
     const searchUrl = localizeMiniAppUrl(siteUrl, searchPath, loc);
+    const shareText =
+      loc === 'en'
+        ? `Flights ${origin} → ${destination} (${formatBotShortDate(departureDate, loc)}) on Piligrim Flights`
+        : `Авиабилеты ${origin} → ${destination} (${formatBotShortDate(departureDate, loc)}) на Piligrim Flights`;
+    const shareUrl = `https://t.me/share/url?${new URLSearchParams({ url: searchUrl, text: shareText }).toString()}`;
     if (searchUrl.startsWith('https://')) {
       kb.webApp(t.buttons.openSearchMiniApp, searchUrl);
     } else if (searchUrl.startsWith('http://')) {
       kb.url(t.buttons.openSearchWeb, searchUrl);
     }
+    kb.url(t.buttons.shareRoute, shareUrl).row();
   }
   kb.text(t.buttons.home, 'go:home');
 

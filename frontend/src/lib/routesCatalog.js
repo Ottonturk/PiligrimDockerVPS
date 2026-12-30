@@ -1,9 +1,18 @@
+import {
+  BEST_DEALS_ROUTES as EXTRA_DEALS_ROUTES,
+  EXTRA_ASIA_ROUTES,
+  EXTRA_EXOTIC_ROUTES,
+  EXTRA_POPULAR_ROUTES,
+} from './regionalAndDealsRoutes.js';
+
 /**
  * Кураторский каталог популярных хабовых направлений для индексируемых SSR-страниц (/flights/[slug]).
  * Принцип антидорвея: индексируем только реальные проверенные направления со справочной информацией,
  * живым календарём минимальных цен и FAQ — никаких пустых автогенерируемых страниц «город А — город Б».
  */
-export const EXOTIC_ROUTES = [
+export const BEST_DEALS_ROUTES = [...EXTRA_DEALS_ROUTES];
+
+const BASE_EXOTIC_ROUTES = [
   {
     slug: 'mow-sez',
     category: 'exotic',
@@ -280,7 +289,7 @@ export const EXOTIC_ROUTES = [
 
 import { ROUTES_EN_GB } from './i18n/routesEn.js';
 
-export const POPULAR_ROUTES = [
+const BASE_POPULAR_ROUTES = [
   {
     slug: 'mow-ist',
     category: 'popular',
@@ -779,7 +788,7 @@ export const POPULAR_ROUTES = [
   },
 ];
 
-export const ASIA_ROUTES = [
+const BASE_ASIA_ROUTES = [
   {
     slug: 'mow-tyo',
     category: 'asia',
@@ -1225,7 +1234,16 @@ export const ASIA_ROUTES = [
   },
 ];
 
-export const CURATED_ROUTES = [...POPULAR_ROUTES, ...EXOTIC_ROUTES, ...ASIA_ROUTES];
+export const POPULAR_ROUTES = [...BASE_POPULAR_ROUTES, ...EXTRA_POPULAR_ROUTES];
+export const EXOTIC_ROUTES = [...BASE_EXOTIC_ROUTES, ...EXTRA_EXOTIC_ROUTES];
+export const ASIA_ROUTES = [...BASE_ASIA_ROUTES, ...EXTRA_ASIA_ROUTES];
+
+export const CURATED_ROUTES = [
+  ...BEST_DEALS_ROUTES,
+  ...POPULAR_ROUTES,
+  ...EXOTIC_ROUTES,
+  ...ASIA_ROUTES,
+];
 
 export function getRouteBySlug(slug) {
   const clean = String(slug || '').trim().toLowerCase();

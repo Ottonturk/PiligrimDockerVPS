@@ -184,3 +184,21 @@ export async function getAdminStats(userId) {
   });
   return parseJsonResponse(res);
 }
+
+export async function fetchRouteCalendar(origin, destination, month) {
+  const query = new URLSearchParams({
+    origin: String(origin).toUpperCase(),
+    destination: String(destination).toUpperCase(),
+    month: String(month),
+    direct: 'false',
+  });
+  const res = await fetch(`${BACKEND_URL}/api/v1/calendar?${query.toString()}`, {
+    headers: {
+      'X-Internal-Service': 'bot',
+      'X-Internal-Token': getInternalToken(),
+    },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return null;
+  return res.json().catch(() => null);
+}

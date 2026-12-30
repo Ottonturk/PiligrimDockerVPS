@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import Header from '../components/Header.jsx';
 import Footer from '../components/Footer.jsx';
 import CookieConsentBanner from '../components/CookieConsentBanner.jsx';
+import NewYearSnow from '../components/NewYearSnow.jsx';
 import { TelegramProvider } from '../components/TelegramProvider.jsx';
 import { CurrencyProvider } from '../components/CurrencyProvider.jsx';
 import YandexMetrika from '../components/YandexMetrika.jsx';
@@ -91,8 +92,9 @@ export default async function RootLayout({ children }) {
         />
         <TelegramProvider botUsername={seo.botUsername}>
           <CurrencyProvider partnerLogosEnabled={seo.enablePartnerAirlineLogos}>
+            <NewYearSnow enabled={seo.newYearThemeEnabled} />
             <div className="app-shell">
-              <Header />
+              <Header newYearTheme={seo.newYearThemeEnabled} />
               <main className="app-main">{children}</main>
               <Footer />
               <CookieConsentBanner />

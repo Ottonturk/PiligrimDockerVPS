@@ -4,12 +4,19 @@ import {
   handleAlertsCommand,
   handleCallback,
   handleDeleteMeCommand,
+  handleDigestCommand,
   handleLangCommand,
   handleStart,
   handleStats,
   handleTextSearch,
 } from './handlers.js';
-import { checkDueAlerts } from './backendClient.js';
+import { checkDueAlerts, fetchRouteCalendar } from './backendClient.js';
+import { getPublicSiteUrl } from './keyboards.js';
+import {
+  generateWeeklyDigestPosts,
+  getIsoWeekKey,
+  shouldSendWeeklyDigestNow,
+} from './weeklyDigest.js';
 import {
   formatBotRub,
   formatBotShortDate,
@@ -106,6 +113,8 @@ if (!token || token === 'your_token_here') {
   bot.command('alert', handleAlertCommand);
   bot.command('delete_me', handleDeleteMeCommand);
   bot.command('stats', handleStats);
+  bot.command('digest_preview', (ctx) => handleDigestCommand(ctx, { publish: false }));
+  bot.command('digest_publish', (ctx) => handleDigestCommand(ctx, { publish: true }));
   bot.on('callback_query:data', handleCallback);
   bot.on('message:text', handleTextSearch);
 
@@ -143,6 +152,66 @@ if (!token || token === 'your_token_here') {
   setInterval(() => {
     runAlertsTick(bot);
   }, alertIntervalMinutes * 60_000);
+
+  // Еженедельный автопостинг «Самые лучшие цены недели» в Telegram-канал (если задан DIGEST_CHANNEL_ID)
+  const digestChannelId = String(process.env.DIGEST_CHANNEL_ID || '').trim();
+  const digestDayOfWeek = Number(process.env.DIGEST_DAY_OF_WEEK ?? 1); // 1 = Понедельник
+  const digestHourUtc = Number(process.env.DIGEST_HOUR_UTC ?? 8); // 08:00 UTC = 11:00 МСК
+  const digestMaxPosts = Math.min(5, Math.max(1, Number(process.env.DIGEST_MAX_POSTS) || 4));
+  let lastDigestWeek = '';
+
+  async function runWeeklyDigestTick() {
+    if (!digestChannelId) return;
+    const now = new Date();
+    if (
+      !shouldSendWeeklyDigestNow({
+        now,
+        targetDayOfWeek: digestDayOfWeek,
+        targetHourUtc: digestHourUtc,
+        lastSentWeek: lastDigestWeek,
+      })
+    ) {
+      return;
+    }
+
+    const currentWeek = getIsoWeekKey(now);
+    try {
+      const posts = await generateWeeklyDigestPosts({
+        fetchCalendar: fetchRouteCalendar,
+        siteUrl: getPublicSiteUrl() || 'https://piligrim.io',
+        botUsername: botHandle.replace(/^@/, ''),
+        maxPosts: digestMaxPosts,
+        refDate: now,
+      });
+      if (posts.length === 0) return;
+
+      for (const post of posts) {
+        await bot.api.sendMessage(digestChannelId, post.text, {
+          parse_mode: 'HTML',
+          link_preview_options: { is_disabled: true },
+          reply_markup: post.keyboard,
+        });
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+
+      lastDigestWeek = currentWeek;
+      logBot('info', 'bot_weekly_digest_published', {
+        week: currentWeek,
+        postsCount: posts.length,
+      });
+    } catch (err) {
+      logBot('warn', 'bot_weekly_digest_failed', { error: err.message });
+    }
+  }
+
+  if (digestChannelId) {
+    setInterval(() => {
+      runWeeklyDigestTick();
+    }, 15 * 60_000);
+    console.log(
+      `Weekly Telegram digest scheduled for ${digestChannelId} (UTC day=${digestDayOfWeek}, hour=${digestHourUtc}, maxPosts=${digestMaxPosts}).`
+    );
+  }
 
   console.log(`Starting ${botHandle} (RU/EN-GB, alert check every ${alertIntervalMinutes}m)...`);
   bot.start();

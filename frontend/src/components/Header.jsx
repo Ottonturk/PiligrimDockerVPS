@@ -100,7 +100,37 @@ function LanguageSwitcher(props) {
   );
 }
 
-export default function Header() {
+function SnowmanBadgeIcon() {
+  return (
+    <svg
+      className="brand__snowman"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Шляпа */}
+      <rect x="7.5" y="1.8" width="9" height="3.2" rx="1" fill="#13223a" />
+      <rect x="5.5" y="4.6" width="13" height="1.6" rx="0.8" fill="#c93b32" />
+      {/* Голова */}
+      <circle cx="12" cy="9.2" r="3.4" fill="#fffdf9" stroke="#13223a" strokeWidth="1.2" />
+      <circle cx="10.8" cy="8.7" r="0.55" fill="#13223a" />
+      <circle cx="13.2" cy="8.7" r="0.55" fill="#13223a" />
+      {/* Нос-морковка */}
+      <path d="M12 9.5L14.8 10.1L12 10.7Z" fill="#e67e22" />
+      {/* Шарф */}
+      <rect x="8.6" y="12" width="6.8" height="2" rx="1" fill="#c93b32" />
+      <path d="M13.8 13.6L15.4 16.4" stroke="#c93b32" strokeWidth="1.7" strokeLinecap="round" />
+      {/* Туловище */}
+      <circle cx="12" cy="17.8" r="4.6" fill="#fffdf9" stroke="#13223a" strokeWidth="1.2" />
+      <circle cx="12" cy="16.4" r="0.65" fill="#13223a" />
+      <circle cx="12" cy="18.8" r="0.65" fill="#13223a" />
+    </svg>
+  );
+}
+
+export default function Header({ newYearTheme = true }) {
   const pathname = usePathname() || '/';
   const locale = getLocaleFromPathname(pathname);
   const basePath = stripLocalePrefix(pathname);
@@ -128,7 +158,10 @@ export default function Header() {
       <header className="tma-header">
         <div className="container tma-header__inner">
           <Link href={localizePath('/', locale)} className="brand brand--compact">
-            <span className="brand__icon" aria-hidden="true">✈</span>
+            <span className="brand__icon-group" aria-hidden="true">
+              <span className="brand__icon">✈</span>
+              {newYearTheme && <SnowmanBadgeIcon />}
+            </span>
             <span className="brand__name">{SITE_CONFIG.brandName}</span>
           </Link>
           <div className="header-actions">
@@ -158,7 +191,10 @@ export default function Header() {
     <header className="site-header">
       <div className="container site-header__inner">
         <Link href={localizePath('/', locale)} className="brand" onClick={() => setMenuOpen(false)}>
-          <span className="brand__icon" aria-hidden="true">✈</span>
+          <span className="brand__icon-group" aria-hidden="true">
+            <span className="brand__icon">✈</span>
+            {newYearTheme && <SnowmanBadgeIcon />}
+          </span>
           <span className="brand__text">
             <span className="brand__name">{SITE_CONFIG.brandName}</span>
             <span className="brand__tagline">{dict.brandTagline}</span>

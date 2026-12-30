@@ -25,6 +25,13 @@ import {
   localizeMiniAppUrl,
   normalizeBotLang,
 } from '../src/i18n.js';
+import {
+  WEEKLY_DIGEST_CATEGORIES,
+  buildTelegramShareUrl,
+  generateWeeklyDigestPosts,
+  getIsoWeekKey,
+  shouldSendWeeklyDigestNow,
+} from '../src/weeklyDigest.js';
 
 test('parseDateToken parses YYYY-MM-DD, DD.MM.YYYY, and DD.MM cleanly', () => {
   const ref = new Date('2026-06-01T00:00:00Z');
@@ -181,6 +188,10 @@ test('bot i18n supports RU and British English, Mini App /en links, and localize
       (b) => b.web_app?.url === 'https://piligrim.io/en/search?origin=MOW&destination=TYO&departureDate=2027-03-10&adults=1'
     )
   );
+  assert.ok(
+    enSearchButtons.some((b) => typeof b.url === 'string' && b.url.startsWith('https://t.me/share/url?')),
+    'Search keyboard should include a Telegram Share button'
+  );
 
   const langKb = buildLanguageKeyboard('en');
   const langButtons = langKb.inline_keyboard.flat();
@@ -202,4 +213,75 @@ test('bot i18n supports RU and British English, Mini App /en links, and localize
   assert.ok(cabinetKb.inline_keyboard.flat().some((b) => b.callback_data === 'privacy:delete_ask'));
   assert.equal(localizeMiniAppUrl('https://piligrim.io', '/consent', 'en'), 'https://piligrim.io/en/consent');
   assert.ok(getBotStrings('ru').consentPrompt('https://piligrim.io/privacy', 'https://piligrim.io/consent').includes('152-ФЗ'));
+});
+
+test('weeklyDigest builds <= 5 category posts with Track Price and Share buttons and schedules weekly', async () => {
+  assert.ok(WEEKLY_DIGEST_CATEGORIES.length <= 5);
+
+  const mockFetchCalendar = async (origin, destination, month) => ({
+    days: [
+      { date: `${month}-12`, price: origin === 'MOW' ? 14500 : 19800, transfers: 0, airlineName: 'SU' },
+      { date: `${month}-18`, price: 24000, transfers: 1, airlineName: 'TK' },
+    ],
+  });
+
+  const posts = await generateWeeklyDigestPosts({
+    fetchCalendar: mockFetchCalendar,
+    siteUrl: 'https://piligrim.io',
+    botUsername: '@PilgrimTravel_bot',
+    maxPosts: 10, // должно жёстко ограничиться до <= 5
+    refDate: new Date('2026-12-30T10:00:00Z'),
+  });
+
+  assert.ok(posts.length >= 1 && posts.length <= 5);
+  assert.equal(posts.length, WEEKLY_DIGEST_CATEGORIES.length);
+
+  for (const post of posts) {
+    assert.ok(post.text.includes('piligrim.io'));
+    const buttons = post.keyboard.inline_keyboard.flat();
+    assert.ok(
+      buttons.some((b) => b.text.includes('Следить за ценой') && b.url?.startsWith('https://t.me/PilgrimTravel_bot?start=alert_')),
+      `Post ${post.categoryKey} must have Track Price deep-link button`
+    );
+    assert.ok(
+      buttons.some((b) => b.text.includes('Поделиться') && b.url?.startsWith('https://t.me/share/url?')),
+      `Post ${post.categoryKey} must have Share button`
+    );
+    assert.ok(
+      buttons.some((b) => b.url?.startsWith('https://piligrim.io/flights/')),
+      `Post ${post.categoryKey} must link to route calendar page`
+    );
+  }
+
+  assert.ok(buildTelegramShareUrl('https://piligrim.io/flights/mow-ist', 'Дешёвые билеты').startsWith('https://t.me/share/url?'));
+
+  // Расписание: понедельник (1), >= 08:00 UTC, один раз за ISO-неделю
+  const monMorning = new Date('2027-01-04T08:05:00Z'); // Monday
+  const weekKey = getIsoWeekKey(monMorning);
+  assert.equal(
+    shouldSendWeeklyDigestNow({ now: monMorning, targetDayOfWeek: 1, targetHourUtc: 8, lastSentWeek: '' }),
+    true
+  );
+  assert.equal(
+    shouldSendWeeklyDigestNow({ now: monMorning, targetDayOfWeek: 1, targetHourUtc: 8, lastSentWeek: weekKey }),
+    false
+  );
+  assert.equal(
+    shouldSendWeeklyDigestNow({
+      now: new Date('2027-01-04T07:55:00Z'),
+      targetDayOfWeek: 1,
+      targetHourUtc: 8,
+      lastSentWeek: '',
+    }),
+    false
+  );
+  assert.equal(
+    shouldSendWeeklyDigestNow({
+      now: new Date('2027-01-05T10:00:00Z'), // Tuesday
+      targetDayOfWeek: 1,
+      targetHourUtc: 8,
+      lastSentWeek: '',
+    }),
+    false
+  );
 });

@@ -41,34 +41,41 @@ export const DICTIONARIES = {
       feature3Title: 'Динамика цен по датам',
       feature3Text:
         'На страницах популярных направлений доступен календарь минимальных цен по дням месяца и справочник по аэропортам и времени в пути.',
+      dealsTitle: 'Самые выгодные авиабилеты сегодня!',
+      dealsSubtitle:
+        'Отдельные направления с лучшими ценами дня — безвизовые перелёты, море и популярные курорты с актуальным календарём тарифов',
+      dealsLink: 'Смотреть все выгодные →',
+      dealFromPrefix: 'сегодня от',
       popularTitle: 'Популярные направления',
-      popularSubtitle: 'Календарь низких цен, среднее время в пути и проверенные советы по перелётам',
+      popularSubtitle: 'Вылеты из Москвы, СПб, Сочи, Екатеринбурга, Казани, Новосибирска и Якутска — календарь цен и советы',
       exoticTitle: 'Экзотические направления',
       exoticSubtitle:
-        'Острова Индийского океана, Африка, Азия и Ближний Восток — календарь цен и советы по стыковкам',
+        'Сейшелы, Мальдивы, Африка, Мадагаскар и Ближний Восток — вылеты из Москвы, СПб, Новосибирска и Владивостока',
       exoticLink: 'Смотреть все экзотические →',
       asiaTitle: 'Восточная и Юго-Восточная Азия',
       asiaSubtitle:
-        'Япония, Китай, Бали, Филиппины, Малайзия, Таиланд, КНДР и Южная Корея — прямые и выгодные стыковочные рейсы',
+        'Япония, Китай, Бали, Таиланд, Вьетнам, Корея — вылеты из Москвы, СПб, Казани, Владивостока, Хабаровска и Якутска',
       asiaLink: 'Смотреть остальную Азию →',
       routeCardDurationPrefix: 'в пути',
       routeCardCta: 'Смотреть календарь цен →',
     },
     flightsDir: {
-      metaTitle: 'Популярные, экзотические и азиатские направления авиаперелётов',
+      metaTitle: 'Выгодные, популярные, экзотические и азиатские направления авиаперелётов',
       metaDescription:
-        'Каталог популярных, экзотических и азиатских авианаправлений: календарь низких цен, список авиакомпаний, аэропорты и среднее время в пути.',
+        'Каталог 58 направлений авиабилетов с вылетами из Москвы, Санкт-Петербурга, Сочи, Екатеринбурга, Казани, Новосибирска, Владивостока, Хабаровска и Якутска.',
       heroTitle: 'Направления авиабилетов',
       heroSubtitle:
-        'Выберите популярный, экзотический или азиатский маршрут, чтобы посмотреть календарь минимальных цен на ближайшие месяцы, сравнить прямые и стыковочные рейсы и уточнить условия перелёта.',
+        'Выберите выгодное, популярное, экзотическое или азиатское направление, чтобы посмотреть календарь минимальных цен на ближайшие месяцы, сравнить прямые и стыковочные рейсы и уточнить условия перелёта.',
+      dealsTitle: 'Самые выгодные авиабилеты сегодня!',
+      dealsSubtitle: 'Баку, Минск, Астана, Бишкек, Абу-Даби, Хургада, Шарм-эль-Шейх и Пхукет — отслеживайте лучшие тарифы дня',
       popularTitle: 'Популярные направления',
-      popularSubtitle: 'Самые востребованные маршруты по России, СНГ и миру',
+      popularSubtitle: 'Вылеты из Москвы, СПб, Сочи, Екатеринбурга, Казани, Новосибирска и Якутска',
       exoticTitle: 'Экзотические направления',
       exoticSubtitle:
-        'Сейшелы, Мальдивы, Африка, Мадагаскар, Оман и Сокотра — календарь цен и советы по стыковкам',
+        'Сейшелы, Мальдивы, Африка, Мадагаскар, Оман и Сокотра — вылеты из Москвы, СПб, Новосибирска и Владивостока',
       asiaTitle: 'Восточная и Юго-Восточная Азия',
       asiaSubtitle:
-        'Япония, Китай, Индонезия, Филиппины, Малайзия, Таиланд, КНДР, Южная Корея, Вьетнам, Камбоджа, Лаос, Мьянма и Сингапур',
+        'Япония, Китай, Индонезия, Таиланд, Филиппины, Малайзия, Корея и Вьетнам — вылеты из Москвы, СПб, Казани, Владивостока, Хабаровска и Якутска',
       cardTitlePrefix: 'Авиабилеты',
       durationPrefix: 'В пути:',
       directYes: 'Есть прямые рейсы',
@@ -348,35 +355,42 @@ export const DICTIONARIES = {
       feature3Badge: 'Fare calendar',
       feature3Title: 'Price trends by date',
       feature3Text:
-        'Explore our low-fare calendar, daily price charts, airport guides, and average flight times across 36 curated destinations.',
+        'Explore our low-fare calendar, daily price charts, airport guides, and average flight times across 58 curated destinations.',
+      dealsTitle: 'Best Flight Deals Today!',
+      dealsSubtitle:
+        'Hand-picked value destinations with live lowest fares — beach getaways, visa-free hops, and top regional deals',
+      dealsLink: 'View all deals →',
+      dealFromPrefix: 'today from',
       popularTitle: 'Popular destinations',
-      popularSubtitle: 'Low-fare calendar, average flight times, and practical route guides',
+      popularSubtitle: 'Departures from Moscow, St Petersburg, Sochi, Yekaterinburg, Kazan, Novosibirsk, and Yakutsk',
       exoticTitle: 'Exotic destinations',
       exoticSubtitle:
-        'Indian Ocean islands, Africa, Madagascar, and the Middle East — fare calendar and connection tips',
+        'Seychelles, Maldives, Africa, Madagascar, and the Middle East — from Moscow, St Petersburg, Novosibirsk, and Vladivostok',
       exoticLink: 'View all exotic routes →',
       asiaTitle: 'East & Southeast Asia',
       asiaSubtitle:
-        'Japan, China, Bali, the Philippines, Malaysia, Thailand, North Korea, and South Korea — direct and well-timed connecting flights',
+        'Japan, China, Bali, Thailand, Vietnam, and Korea — from Moscow, St Petersburg, Kazan, Vladivostok, Khabarovsk, and Yakutsk',
       asiaLink: 'Explore the rest of Asia →',
       routeCardDurationPrefix: 'flight time',
       routeCardCta: 'View fare calendar →',
     },
     flightsDir: {
-      metaTitle: 'Popular, Exotic & Asian Flight Destinations',
+      metaTitle: 'Best Deals, Popular, Exotic & Asian Flight Destinations',
       metaDescription:
-        'Browse curated flight routes across Russia, the CIS, Europe, exotic islands, and Asia with low-fare calendars, airline lists, airports, and flight times.',
+        'Browse 58 curated flight routes from Moscow, St Petersburg, Sochi, Yekaterinburg, Kazan, Novosibirsk, Vladivostok, Khabarovsk, and Yakutsk.',
       heroTitle: 'Flight destinations',
       heroSubtitle:
-        'Choose a popular, exotic, or Asian route to inspect the low-fare calendar for upcoming months, compare direct and connecting flights, and review route details.',
+        'Choose a deal, popular, exotic, or Asian route to inspect the low-fare calendar for upcoming months, compare direct and connecting flights, and review route details.',
+      dealsTitle: 'Best Flight Deals Today!',
+      dealsSubtitle: 'Baku, Minsk, Astana, Bishkek, Abu Dhabi, Hurghada, Sharm el-Sheikh, and Phuket — top-value fares updated daily',
       popularTitle: 'Popular destinations',
-      popularSubtitle: 'Most requested routes across Russia, the CIS, and beyond',
+      popularSubtitle: 'Departures from Moscow, St Petersburg, Sochi, Yekaterinburg, Kazan, Novosibirsk, and Yakutsk',
       exoticTitle: 'Exotic destinations',
       exoticSubtitle:
-        'Seychelles, Maldives, Africa, Madagascar, Oman, and Socotra — fare calendar and connection advice',
+        'Seychelles, Maldives, Africa, Madagascar, Oman, and Socotra — from Moscow, St Petersburg, Novosibirsk, and Vladivostok',
       asiaTitle: 'East & Southeast Asia',
       asiaSubtitle:
-        'Japan, China, Indonesia, the Philippines, Malaysia, Thailand, North Korea, South Korea, Vietnam, Cambodia, Laos, Myanmar, and Singapore',
+        'Japan, China, Indonesia, Thailand, the Philippines, Malaysia, Korea, and Vietnam — from Moscow, St Petersburg, Kazan, Vladivostok, Khabarovsk, and Yakutsk',
       cardTitlePrefix: 'Flights',
       durationPrefix: 'Flight time:',
       directYes: 'Direct flights available',

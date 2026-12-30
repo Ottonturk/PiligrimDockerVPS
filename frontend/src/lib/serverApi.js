@@ -34,3 +34,48 @@ export async function fetchRouteCalendarSSR({ origin, destination, month, direct
     return null;
   }
 }
+
+/**
+ * Параллельно подгружает минимальные актуальные цены для блока «Самые выгодные авиабилеты сегодня!»
+ * с жёстким таймаутом 1.8s (чтобы SSR главной оставался быстрым даже при холодном кэше).
+ */
+export async function fetchBestDealsMinPricesSSR(routes = [], month) {
+  if (!Array.isArray(routes) || routes.length === 0 || !month) return {};
+
+  const entries = await Promise.all(
+    routes.map(async (route) => {
+      try {
+        const query = new URLSearchParams({
+          origin: route.origin,
+          destination: route.destination,
+          month,
+          direct: 'false',
+        });
+        const res = await fetch(`${INTERNAL_BACKEND_URL}/api/v1/calendar?${query.toString()}`, {
+          headers: getInternalSsrHeaders(),
+          next: { revalidate: 1800 },
+          signal: AbortSignal.timeout(1800),
+        });
+        if (!res.ok) return [route.slug, null];
+        const data = await res.json();
+        const days = Array.isArray(data?.days) ? data.days : [];
+        let cheapest = null;
+        for (const day of days) {
+          const price = Number(day?.price);
+          if (Number.isFinite(price) && price > 0 && (!cheapest || price < cheapest.price)) {
+            cheapest = {
+              price,
+              currency: day.currency || 'RUB',
+              date: day.date || null,
+            };
+          }
+        }
+        return [route.slug, cheapest];
+      } catch {
+        return [route.slug, null];
+      }
+    })
+  );
+
+  return Object.fromEntries(entries);
+}

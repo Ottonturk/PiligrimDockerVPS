@@ -56,6 +56,16 @@ async function loadOgFonts() {
 }
 
 function getCategoryTheme(category) {
+  if (category === 'deals') {
+    return {
+      bg: 'linear-gradient(135deg, #2b1218 0%, #5e1d26 52%, #8a2b25 100%)',
+      orb: 'rgba(251, 191, 36, 0.28)',
+      pillBg: 'rgba(251, 191, 36, 0.22)',
+      pillBorder: 'rgba(253, 230, 138, 0.55)',
+      pillText: '#fffdf9',
+      accent: '#fde68a',
+    };
+  }
   if (category === 'exotic') {
     return {
       bg: 'linear-gradient(135deg, #102b2a 0%, #174c45 55%, #226b4b 100%)',

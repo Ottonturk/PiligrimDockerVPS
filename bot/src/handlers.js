@@ -3,6 +3,7 @@ import {
   createAlert,
   deleteAlert,
   deleteMyData,
+  fetchRouteCalendar,
   getAdminStats,
   getHealth,
   getUserConsent,
@@ -12,6 +13,7 @@ import {
   searchFlights,
   setUserLanguage,
 } from './backendClient.js';
+import { generateWeeklyDigestPosts } from './weeklyDigest.js';
 import {
   buildAlertsCabinetKeyboard,
   buildConsentKeyboard,
@@ -478,6 +480,61 @@ export async function handleStats(ctx) {
     );
   } catch (err) {
     await ctx.reply(`⛔ ${err.message}`);
+  }
+}
+
+function isAdminUser(userId) {
+  const admins = String(process.env.ADMIN_TELEGRAM_IDS || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return admins.includes(String(userId || '').trim());
+}
+
+export async function handleDigestCommand(ctx, { publish = false } = {}) {
+  if (!isAdminUser(ctx.from?.id)) {
+    return ctx.reply('⛔ Команда доступна только администратору.');
+  }
+
+  const channelId = String(process.env.DIGEST_CHANNEL_ID || '').trim();
+  if (publish && !channelId) {
+    return ctx.reply(
+      '⚠️ Не задан DIGEST_CHANNEL_ID в .env (например, @your_channel или -100...). Сначала укажите канал или используйте /digest_preview.'
+    );
+  }
+
+  const maxPosts = Math.min(5, Math.max(1, Number(process.env.DIGEST_MAX_POSTS) || 4));
+  const siteUrl = getPublicSiteUrl() || 'https://piligrim.io';
+  const botUsername = (process.env.BOT_USERNAME || 'PilgrimTravel_bot').replace(/^@/, '');
+
+  await ctx.reply(
+    publish
+      ? `⏳ Собираю «Самые лучшие цены недели» (до ${maxPosts} постов) для публикации в ${escapeHtml(channelId)}...`
+      : `⏳ Генерирую превью «Самые лучшие цены недели» (до ${maxPosts} постов)...`
+  );
+
+  const posts = await generateWeeklyDigestPosts({
+    fetchCalendar: fetchRouteCalendar,
+    siteUrl,
+    botUsername,
+    maxPosts,
+  });
+
+  if (posts.length === 0) {
+    return ctx.reply('⚠️ Не удалось собрать цены из календаря — попробуйте чуть позже.');
+  }
+
+  const targetChatId = publish ? channelId : ctx.chat.id;
+  for (const post of posts) {
+    await ctx.api.sendMessage(targetChatId, post.text, {
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+      reply_markup: post.keyboard,
+    });
+  }
+
+  if (publish) {
+    await ctx.reply(`✅ Опубликовано постов в ${escapeHtml(channelId)}: ${posts.length}`);
   }
 }
 
