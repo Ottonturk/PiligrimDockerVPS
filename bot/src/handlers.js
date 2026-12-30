@@ -13,7 +13,11 @@ import {
   searchFlights,
   setUserLanguage,
 } from './backendClient.js';
-import { generateWeeklyDigestPosts } from './weeklyDigest.js';
+import {
+  generateWeeklyDigestPosts,
+  getConfiguredDigestTargets,
+  publishDigestToTargets,
+} from './weeklyDigest.js';
 import {
   buildAlertsCabinetKeyboard,
   buildConsentKeyboard,
@@ -491,25 +495,67 @@ function isAdminUser(userId) {
   return admins.includes(String(userId || '').trim());
 }
 
+export async function handleChatIdCommand(ctx) {
+  // В группах/личке проверяем, что команду вызвал администратор; в channel_post (пост канала) from отсутствует
+  if (ctx.from && !isAdminUser(ctx.from.id)) {
+    return ctx.reply('⛔ Команда доступна только администратору.');
+  }
+
+  // Если админ ответил /chat_id на пересланное из приватного канала сообщение в личке с ботом
+  const replyMsg = ctx.message?.reply_to_message;
+  const forwardedChat =
+    (replyMsg?.forward_origin?.type === 'channel' ? replyMsg.forward_origin.chat : null) ||
+    replyMsg?.forward_from_chat ||
+    null;
+
+  if (forwardedChat?.id) {
+    const title = forwardedChat.title ? ` (${escapeHtml(forwardedChat.title)})` : '';
+    const uname = forwardedChat.username ? `\nUsername: <code>@${escapeHtml(forwardedChat.username)}</code>` : '';
+    return ctx.reply(
+      `📌 <b>ID пересланного канала/группы</b>${title}:\n` +
+        `<code>${forwardedChat.id}</code>${uname}\n\n` +
+        `Добавьте это значение в <code>DIGEST_TARGETS</code> (через запятую) в <code>.env</code>.`,
+      { parse_mode: 'HTML' }
+    );
+  }
+
+  const chat = ctx.chat;
+  if (!chat?.id) return;
+  const threadId = ctx.message?.message_thread_id;
+  const readyValue = threadId ? `${chat.id}:${threadId}` : String(chat.id);
+  const title = chat.title ? ` (${escapeHtml(chat.title)})` : '';
+  const uname = chat.username ? `\nUsername: <code>@${escapeHtml(chat.username)}</code>` : '';
+  const threadLine = threadId ? `\nВетка (topic): <code>${threadId}</code>` : '';
+
+  return ctx.reply(
+    `📌 <b>ID текущего чата</b>${title}:\n` +
+      `Тип: <code>${escapeHtml(chat.type)}</code>\n` +
+      `Готово для <code>DIGEST_TARGETS</code>: <code>${readyValue}</code>${uname}${threadLine}\n\n` +
+      `<i>Подсказка для приватного канала: перешлите любой пост канала боту в личку и ответьте на него командой /chat_id.</i>`,
+    { parse_mode: 'HTML' }
+  );
+}
+
 export async function handleDigestCommand(ctx, { publish = false } = {}) {
   if (!isAdminUser(ctx.from?.id)) {
     return ctx.reply('⛔ Команда доступна только администратору.');
   }
 
-  const channelId = String(process.env.DIGEST_CHANNEL_ID || '').trim();
-  if (publish && !channelId) {
+  const targets = getConfiguredDigestTargets(process.env);
+  if (publish && targets.length === 0) {
     return ctx.reply(
-      '⚠️ Не задан DIGEST_CHANNEL_ID в .env (например, @your_channel или -100...). Сначала укажите канал или используйте /digest_preview.'
+      '⚠️ Не заданы цели публикации в .env (DIGEST_TARGETS или DIGEST_CHANNEL_ID, например: @public_channel,-1001234567890,@public_group). Сначала укажите каналы/группы или используйте /digest_preview.'
     );
   }
 
   const maxPosts = Math.min(5, Math.max(1, Number(process.env.DIGEST_MAX_POSTS) || 4));
   const siteUrl = getPublicSiteUrl() || 'https://piligrim.io';
   const botUsername = (process.env.BOT_USERNAME || 'PilgrimTravel_bot').replace(/^@/, '');
+  const targetsSummary = targets.map((t) => escapeHtml(t.label)).join(', ');
 
   await ctx.reply(
     publish
-      ? `⏳ Собираю «Самые лучшие цены недели» (до ${maxPosts} постов) для публикации в ${escapeHtml(channelId)}...`
+      ? `⏳ Собираю «Самые лучшие цены недели» (до ${maxPosts} постов) для публикации в ${targets.length} чат(а/ов): ${targetsSummary}...`
       : `⏳ Генерирую превью «Самые лучшие цены недели» (до ${maxPosts} постов)...`
   );
 
@@ -524,21 +570,38 @@ export async function handleDigestCommand(ctx, { publish = false } = {}) {
     return ctx.reply('⚠️ Не удалось собрать цены из календаря — попробуйте чуть позже.');
   }
 
-  const targetChatId = publish ? channelId : ctx.chat.id;
-  for (const post of posts) {
-    await ctx.api.sendMessage(targetChatId, post.text, {
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-      reply_markup: post.keyboard,
-    });
+  if (!publish) {
+    for (const post of posts) {
+      await ctx.api.sendMessage(ctx.chat.id, post.text, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_markup: post.keyboard,
+      });
+    }
+    return;
   }
 
-  if (publish) {
-    await ctx.reply(`✅ Опубликовано постов в ${escapeHtml(channelId)}: ${posts.length}`);
+  const report = await publishDigestToTargets({
+    api: ctx.api,
+    targets,
+    posts,
+    delayMs: 1500,
+  });
+
+  const lines = [`📊 <b>Итоги публикации дайджеста (${posts.length} пост.)</b>:`];
+  for (const ok of report.succeeded) {
+    lines.push(`✅ <code>${escapeHtml(ok.target)}</code> — отправлено ${ok.sent}`);
   }
+  for (const fail of report.failed) {
+    lines.push(`❌ <code>${escapeHtml(fail.target)}</code> — ошибка (${escapeHtml(fail.error)})`);
+  }
+  await ctx.reply(lines.join('\n'), { parse_mode: 'HTML' });
 }
 
 export async function handleTextSearch(ctx) {
+  // В группах/каналах не перехватываем обычную переписку участников
+  if (ctx.chat?.type !== 'private') return;
+
   const rawText = ctx.message?.text?.trim();
   if (!rawText || rawText.startsWith('/')) return;
 

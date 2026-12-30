@@ -29,7 +29,10 @@ import {
   WEEKLY_DIGEST_CATEGORIES,
   buildTelegramShareUrl,
   generateWeeklyDigestPosts,
+  getConfiguredDigestTargets,
   getIsoWeekKey,
+  parseDigestTargets,
+  publishDigestToTargets,
   shouldSendWeeklyDigestNow,
 } from '../src/weeklyDigest.js';
 
@@ -284,4 +287,63 @@ test('weeklyDigest builds <= 5 category posts with Track Price and Share buttons
     }),
     false
   );
+});
+
+test('parseDigestTargets & publishDigestToTargets handle public/private channels, groups, topics, and partial failures', async () => {
+  const targets = parseDigestTargets(
+    '@piligrim_public, -1001234567890; piligrim_group, -1009876543210:42, -55512345, @PILIGRIM_PUBLIC, bad!!token'
+  );
+  assert.deepEqual(targets, [
+    { chatId: '@piligrim_public', threadId: null, label: '@piligrim_public' },
+    { chatId: '-1001234567890', threadId: null, label: '-1001234567890' },
+    { chatId: '@piligrim_group', threadId: null, label: '@piligrim_group' },
+    { chatId: '-1009876543210', threadId: 42, label: '-1009876543210:42' },
+    { chatId: '-55512345', threadId: null, label: '-55512345' },
+  ]);
+
+  // Объединение DIGEST_TARGETS и DIGEST_CHANNEL_ID без дубликатов
+  const combined = getConfiguredDigestTargets({
+    DIGEST_TARGETS: '@public_chan, -100111222333',
+    DIGEST_CHANNEL_ID: '@public_chan, @public_group',
+  });
+  assert.deepEqual(
+    combined.map((t) => t.label),
+    ['@public_chan', '-100111222333', '@public_group']
+  );
+
+  // Частичный сбой: если в 1 чат нет прав, остальные всё равно получают посты, а topic получает message_thread_id
+  const sentCalls = [];
+  const mockApi = {
+    async sendMessage(chatId, text, options) {
+      if (chatId === '-1001234567890') {
+        throw new Error('Forbidden: bot is not an administrator of the channel chat');
+      }
+      sentCalls.push({ chatId, text, options });
+    },
+  };
+
+  const samplePosts = [
+    { categoryKey: 'deals', text: 'Post 1', keyboard: { inline_keyboard: [] } },
+    { categoryKey: 'popular', text: 'Post 2', keyboard: { inline_keyboard: [] } },
+  ];
+
+  const report = await publishDigestToTargets({
+    api: mockApi,
+    targets: [
+      { chatId: '@piligrim_public', threadId: null, label: '@piligrim_public' },
+      { chatId: '-1001234567890', threadId: null, label: '-1001234567890' },
+      { chatId: '-1009876543210', threadId: 42, label: '-1009876543210:42' },
+    ],
+    posts: samplePosts,
+    delayMs: 0,
+  });
+
+  assert.equal(report.succeeded.length, 2);
+  assert.equal(report.failed.length, 1);
+  assert.equal(report.failed[0].target, '-1001234567890');
+  assert.equal(report.totalSent, 4);
+  assert.equal(sentCalls.filter((c) => c.chatId === '@piligrim_public').length, 2);
+  const topicCalls = sentCalls.filter((c) => c.chatId === '-1009876543210');
+  assert.equal(topicCalls.length, 2);
+  assert.equal(topicCalls[0].options.message_thread_id, 42);
 });

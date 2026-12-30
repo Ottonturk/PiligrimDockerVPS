@@ -213,3 +213,121 @@ export function shouldSendWeeklyDigestNow({
   if (now.getUTCDay() !== Number(targetDayOfWeek)) return false;
   return now.getUTCHours() >= Number(targetHourUtc);
 }
+
+/**
+ * Парсит список целей публикации Telegram (публичные и приватные каналы, публичные и приватные группы,
+ * а также опциональные ветки/топики супергрупп в формате `-1001234567890:42` или `@group/42`).
+ * Разделители: запятая, точка с запятой, перенос строки.
+ */
+export function parseDigestTargets(raw = '') {
+  const tokens = String(raw || '')
+    .split(/[\n,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const seen = new Set();
+  const targets = [];
+
+  for (const rawToken of tokens) {
+    // Поддерживаем опциональный message_thread_id для супергрупп-форумов: -1001234567890:42 или @group/42
+    let chatPart = rawToken;
+    let threadId = null;
+    const topicMatch = rawToken.match(/^(.+?)[:/](\d+)$/);
+    if (topicMatch) {
+      chatPart = topicMatch[1].trim();
+      const parsedThread = Number(topicMatch[2]);
+      if (Number.isInteger(parsedThread) && parsedThread > 0) {
+        threadId = parsedThread;
+      }
+    }
+
+    let chatId = '';
+    if (/^-?\d{5,20}$/.test(chatPart)) {
+      chatId = chatPart;
+    } else if (/^@?[A-Za-z][A-Za-z0-9_]{3,63}$/.test(chatPart)) {
+      chatId = chatPart.startsWith('@') ? chatPart : `@${chatPart}`;
+    } else {
+      continue;
+    }
+
+    const dedupeKey = `${chatId.toLowerCase()}:${threadId ?? ''}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    targets.push({
+      chatId,
+      threadId,
+      label: threadId ? `${chatId}:${threadId}` : chatId,
+    });
+  }
+
+  return targets;
+}
+
+/**
+ * Читает все настроенные цели из env (поддерживает и DIGEST_TARGETS, и старый DIGEST_CHANNEL_ID одновременно).
+ */
+export function getConfiguredDigestTargets(env = process.env) {
+  const combined = [env?.DIGEST_TARGETS || '', env?.DIGEST_CHANNEL_ID || ''].filter(Boolean).join(',');
+  return parseDigestTargets(combined);
+}
+
+/**
+ * Отправляет набор постов дайджеста во все указанные каналы и группы.
+ * Ошибка в одном канале/группе (например, не выданы права админа) не прерывает отправку в остальные цели.
+ */
+export async function publishDigestToTargets({
+  api,
+  targets = [],
+  posts = [],
+  delayMs = 1500,
+} = {}) {
+  const succeeded = [];
+  const failed = [];
+  let totalSent = 0;
+
+  for (let tIdx = 0; tIdx < targets.length; tIdx += 1) {
+    const target = targets[tIdx];
+    let sentForTarget = 0;
+    let targetError = null;
+
+    for (let pIdx = 0; pIdx < posts.length; pIdx += 1) {
+      const post = posts[pIdx];
+      const options = {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_markup: post.keyboard,
+      };
+      if (target.threadId) {
+        options.message_thread_id = target.threadId;
+      }
+
+      try {
+        await api.sendMessage(target.chatId, post.text, options);
+        sentForTarget += 1;
+        totalSent += 1;
+        if (delayMs > 0 && (pIdx < posts.length - 1 || tIdx < targets.length - 1)) {
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
+      } catch (err) {
+        targetError = err?.description || err?.message || String(err);
+        break;
+      }
+    }
+
+    if (targetError) {
+      failed.push({
+        target: target.label,
+        sent: sentForTarget,
+        error: targetError,
+      });
+    } else {
+      succeeded.push({
+        target: target.label,
+        sent: sentForTarget,
+      });
+    }
+  }
+
+  return { succeeded, failed, totalSent };
+}
