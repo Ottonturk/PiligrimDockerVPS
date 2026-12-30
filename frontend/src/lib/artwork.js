@@ -42,6 +42,7 @@ export function getRouteArtworkUrl(slug, category = 'popular') {
 }
 
 export function getRouteVisualVariant(category = 'popular') {
+  if (category === 'deals') return 'deals';
   if (category === 'exotic') return 'exotic';
   if (category === 'asia') return 'asia';
   return 'popular';

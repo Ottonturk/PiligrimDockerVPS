@@ -1,5 +1,7 @@
+import { REGIONAL_AND_DEALS_ROUTES_EN } from '../regionalAndDealsRoutes.js';
+
 /**
- * Британский английский (en-GB) перевод всех 36 кураторских направлений.
+ * Британский английский (en-GB) перевод всех кураторских направлений.
  * Слой абстракции getLocalizedRoute() позволяет в будущем заменить этот статический словарь
  * на Headless CMS (например, Directus) без изменения URL, hreflang и компонентов.
  */
@@ -621,4 +623,5 @@ export const ROUTES_EN_GB = {
       { q: 'Which airlines offer the best fares to Changi?', a: 'Chinese airlines (China Eastern, China Southern, Air China) and Gulf carriers (Gulf Air, Etihad) frequently have the lowest fares.' },
     ],
   },
+  ...REGIONAL_AND_DEALS_ROUTES_EN,
 };

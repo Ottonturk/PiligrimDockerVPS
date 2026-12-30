@@ -2272,3 +2272,88 @@ html.is-tma .hero {
   font-size: 11.5px;
   color: var(--text-secondary);
 }
+
+/* ==========================================================================
+   Today's Best Deals Banner Variant & Price Tag + New Year Snow & Snowman
+   ========================================================================== */
+
+.route-card__banner--deals {
+  background:
+    radial-gradient(circle at 82% 24%, rgba(255, 224, 160, 0.32) 0, rgba(255, 224, 160, 0) 42%),
+    linear-gradient(135deg, #8b1e24 0%, #b8322a 52%, #d46b2c 100%);
+}
+
+.route-card__deal-price {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--accent-vermilion);
+}
+
+.route-card__deal-price strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.brand__icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.brand__snowman {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(19, 34, 58, 0.16));
+  transition: transform 0.2s ease;
+}
+
+.brand:hover .brand__snowman {
+  transform: translateY(-1px) rotate(-6deg);
+}
+
+.brand--compact .brand__snowman {
+  width: 18px;
+  height: 18px;
+}
+
+.ny-snow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ny-snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, rgba(219, 234, 254, 0.92) 70%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 6px rgba(191, 219, 254, 0.65);
+  opacity: var(--ny-opacity, 0.5);
+  will-change: transform;
+  animation-name: ny-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes ny-snow-fall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  50% {
+    transform: translate3d(var(--ny-drift, 16px), 52vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 104vh, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-snow-layer {
+    display: none;
+  }
+}

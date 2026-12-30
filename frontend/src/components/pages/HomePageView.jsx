@@ -1,14 +1,17 @@
 import Link from 'next/link';
 import SearchForm from '../SearchForm.jsx';
 import RecentSearchesBar from '../RecentSearchesBar.jsx';
+import PriceText from '../PriceText.jsx';
 import {
   ASIA_ROUTES,
+  BEST_DEALS_ROUTES,
   CURATED_ROUTES,
   EXOTIC_ROUTES,
   POPULAR_ROUTES,
   getLocalizedRoutes,
 } from '../../lib/routesCatalog.js';
-import { pluralizeRu } from '../../lib/formatters.js';
+import { getDefaultCalendarMonth, pluralizeRu } from '../../lib/formatters.js';
+import { fetchBestDealsMinPricesSSR } from '../../lib/serverApi.js';
 import {
   buildOgImageUrl,
   buildOrganizationJsonLd,
@@ -54,7 +57,7 @@ export function buildHomeMetadata(locale = 'ru') {
   };
 }
 
-function HomeRouteCard({ route, locale, dict }) {
+function HomeRouteCard({ route, locale, dict, dealPrice = null }) {
   const variant = getRouteVisualVariant(route.category);
   const artUrl = getRouteArtworkUrl(route.slug, route.category);
   const bannerStyle = artUrl
@@ -83,6 +86,18 @@ function HomeRouteCard({ route, locale, dict }) {
             <h3 className="route-card__title">
               {route.originName} — {route.destinationName}
             </h3>
+            {dealPrice?.price ? (
+              <p className="route-card__deal-price">
+                {dict.dealFromPrefix}{' '}
+                <strong>
+                  <PriceText
+                    amount={dealPrice.price}
+                    sourceCurrency={dealPrice.currency || 'RUB'}
+                    locale={locale}
+                  />
+                </strong>
+              </p>
+            ) : null}
             <p className="route-card__meta" style={{ marginTop: '6px' }}>
               {dict.routeCardDurationPrefix} {route.avgDuration}
             </p>
@@ -96,11 +111,15 @@ function HomeRouteCard({ route, locale, dict }) {
   );
 }
 
-export default function HomePageView({ locale = 'ru' }) {
+export default async function HomePageView({ locale = 'ru' }) {
   const dict = getDictionary(locale).home;
+  const dealRoutes = getLocalizedRoutes(BEST_DEALS_ROUTES.slice(0, 8), locale);
   const featuredRoutes = getLocalizedRoutes(POPULAR_ROUTES.slice(0, 8), locale);
   const exoticRoutes = getLocalizedRoutes(EXOTIC_ROUTES.slice(0, 8), locale);
   const asiaRoutes = getLocalizedRoutes(ASIA_ROUTES.slice(0, 8), locale);
+
+  const dealMonth = getDefaultCalendarMonth(1);
+  const dealPricesMap = await fetchBestDealsMinPricesSSR(dealRoutes, dealMonth);
 
   const seo = getRuntimeSeoConfig();
   const orgJsonLd = buildOrganizationJsonLd(seo, locale);
@@ -174,6 +193,32 @@ export default function HomePageView({ locale = 'ru' }) {
                 </p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section section--compact">
+        <div className="container">
+          <div className="section__header">
+            <div>
+              <h2 className="section__title">{dict.dealsTitle}</h2>
+              <p className="section__subtitle">{dict.dealsSubtitle}</p>
+            </div>
+            <Link href={`${localizePath('/flights', locale)}#deals`} className="btn btn--secondary btn--sm">
+              {dict.dealsLink}
+            </Link>
+          </div>
+
+          <div className="grid-12">
+            {dealRoutes.map((route) => (
+              <HomeRouteCard
+                key={route.slug}
+                route={route}
+                locale={locale}
+                dict={dict}
+                dealPrice={dealPricesMap[route.slug] || null}
+              />
+            ))}
           </div>
         </div>
       </section>

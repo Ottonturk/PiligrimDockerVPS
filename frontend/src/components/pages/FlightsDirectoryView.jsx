@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   ASIA_ROUTES,
+  BEST_DEALS_ROUTES,
   CURATED_ROUTES,
   EXOTIC_ROUTES,
   POPULAR_ROUTES,
@@ -92,6 +93,7 @@ export default function FlightsDirectoryView({ locale = 'ru' }) {
   const hubDict = getDictionary(locale).routeHub;
   const seo = getRuntimeSeoConfig();
 
+  const dealRoutes = getLocalizedRoutes(BEST_DEALS_ROUTES, locale);
   const popularRoutes = getLocalizedRoutes(POPULAR_ROUTES, locale);
   const exoticRoutes = getLocalizedRoutes(EXOTIC_ROUTES, locale);
   const asiaRoutes = getLocalizedRoutes(ASIA_ROUTES, locale);
@@ -125,7 +127,32 @@ export default function FlightsDirectoryView({ locale = 'ru' }) {
         </div>
       </section>
 
-      <section className="section">
+      <section id="deals" className="section">
+        <div className="container">
+          <div className="section__header">
+            <div>
+              <h2 className="section__title">
+                {dict.dealsTitle} ({dealRoutes.length})
+              </h2>
+              <p className="section__subtitle">{dict.dealsSubtitle}</p>
+            </div>
+          </div>
+
+          <div className="grid-12">
+            {dealRoutes.map((route) => (
+              <RouteCardItem
+                key={route.slug}
+                route={route}
+                locale={locale}
+                dict={dict}
+                badgeClass="badge--red"
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="popular" className="section section--compact">
         <div className="container">
           <div className="section__header">
             <div>

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ASIA_ROUTES,
+  BEST_DEALS_ROUTES,
   CURATED_ROUTES,
   EXOTIC_ROUTES,
   POPULAR_ROUTES,
@@ -71,13 +72,36 @@ import {
   pluralizeRu,
 } from '../src/lib/formatters.js';
 
-test('curated routes catalog has valid unique slugs, exotic & asia sections, and FAQ content', () => {
+test('curated routes catalog has valid unique slugs, deals, regional hubs, exotic & asia sections, and FAQ content', () => {
   const slugs = getAllRouteSlugs();
-  assert.equal(POPULAR_ROUTES.length, 15);
-  assert.equal(EXOTIC_ROUTES.length, 8);
-  assert.equal(ASIA_ROUTES.length, 13);
-  assert.equal(slugs.length, 36);
+  assert.equal(BEST_DEALS_ROUTES.length, 8);
+  assert.equal(POPULAR_ROUTES.length, 21);
+  assert.equal(EXOTIC_ROUTES.length, 11);
+  assert.equal(ASIA_ROUTES.length, 18);
+  assert.equal(slugs.length, 58);
   assert.equal(new Set(slugs).size, slugs.length);
+
+  // Категория «Самые выгодные авиабилеты сегодня!» не пересекается с остальными блоками
+  const otherSlugs = new Set([...POPULAR_ROUTES, ...EXOTIC_ROUTES, ...ASIA_ROUTES].map((r) => r.slug));
+  for (const deal of BEST_DEALS_ROUTES) {
+    assert.equal(deal.category, 'deals');
+    assert.ok(!otherSlugs.has(deal.slug), `Deal route overlaps other block: ${deal.slug}`);
+    assert.ok(deal.faq.length >= 3);
+  }
+
+  // Региональные вылеты: Популярные (LED, AER, SVX, KZN, OVB, YKS), Экзотика (LED, OVB, VVO), Азия (LED, KZN, VVO, KHV, YKS)
+  const popularOrigins = new Set(POPULAR_ROUTES.map((r) => r.origin));
+  for (const code of ['LED', 'AER', 'SVX', 'KZN', 'OVB', 'YKS']) {
+    assert.ok(popularOrigins.has(code), `Missing popular regional origin: ${code}`);
+  }
+  const exoticOrigins = new Set(EXOTIC_ROUTES.map((r) => r.origin));
+  for (const code of ['LED', 'OVB', 'VVO']) {
+    assert.ok(exoticOrigins.has(code), `Missing exotic regional origin: ${code}`);
+  }
+  const asiaOrigins = new Set(ASIA_ROUTES.map((r) => r.origin));
+  for (const code of ['LED', 'KZN', 'VVO', 'KHV', 'YKS']) {
+    assert.ok(asiaOrigins.has(code), `Missing asia regional origin: ${code}`);
+  }
 
   const mowIst = getRouteBySlug('mow-ist');
   assert.ok(mowIst);
@@ -183,7 +207,7 @@ test('SEO helpers validate runtime env config, JSON-LD builders, and category in
 
   const list = buildItemListJsonLd(CURATED_ROUTES, seo.siteUrl);
   assert.equal(list['@type'], 'ItemList');
-  assert.equal(list.numberOfItems, 36);
+  assert.equal(list.numberOfItems, 58);
 
   // Проверяем кольцевую перелинковку внутри категории без дубликатов и самого себя
   const tokyo = getRouteBySlug('mow-tyo');
@@ -300,7 +324,7 @@ test('uxHelpers handle recent searches, departure time slots, airline summaries,
   assert.equal(bars[2].isBest, false);
 });
 
-test('i18n helpers, British English dictionaries, formatters, and all 36 EN-GB routes are complete', () => {
+test('i18n helpers, British English dictionaries, formatters, and all 58 EN-GB routes are complete', () => {
   // Locale detection & URL helpers
   assert.equal(normalizeLocale('en-GB'), 'en');
   assert.equal(normalizeLocale('EN'), 'en');
@@ -408,11 +432,18 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
   assert.equal(normalizeConsentValue('unknown'), null);
   assert.equal(normalizeConsentValue(''), null);
 
-  // Japanese editorial theme artwork resolver
+  // Japanese editorial theme artwork resolver + deals category
+  assert.equal(getRouteVisualVariant('deals'), 'deals');
   assert.equal(getRouteVisualVariant('asia'), 'asia');
   assert.equal(getRouteVisualVariant('exotic'), 'exotic');
   assert.equal(getRouteVisualVariant('unknown'), 'popular');
   assert.equal(getRouteArtworkUrl('mow-tyo', 'asia'), null);
+  assert.equal(getRouteArtworkUrl('mow-gyd', 'deals'), null);
+
+  // New Year theme runtime toggle (default on, disableable via ENABLE_NEW_YEAR_THEME=false)
+  assert.equal(getRuntimeSeoConfig({}).newYearThemeEnabled, true);
+  assert.equal(getRuntimeSeoConfig({ ENABLE_NEW_YEAR_THEME: 'false' }).newYearThemeEnabled, false);
+  assert.equal(getRuntimeSeoConfig({ ENABLE_NEW_YEAR_THEME: '0' }).newYearThemeEnabled, false);
 
   // 152-FZ operator details runtime configuration
   const opSeo = getRuntimeSeoConfig({

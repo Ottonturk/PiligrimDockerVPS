@@ -39,6 +39,10 @@ export function getRuntimeSeoConfig(env = process.env) {
     String(env.ENABLE_PARTNER_AIRLINE_LOGOS || env.NEXT_PUBLIC_ENABLE_PARTNER_AIRLINE_LOGOS || '')
       .trim()
       .toLowerCase() === 'true';
+  const newYearRaw = String(env.ENABLE_NEW_YEAR_THEME ?? env.NEXT_PUBLIC_NEW_YEAR_THEME ?? 'true')
+    .trim()
+    .toLowerCase();
+  const newYearThemeEnabled = !['false', '0', 'off', 'no'].includes(newYearRaw);
   const operatorName = String(env.OPERATOR_NAME || env.NEXT_PUBLIC_OPERATOR_NAME || '').trim();
   const operatorStatus =
     String(env.OPERATOR_STATUS || env.NEXT_PUBLIC_OPERATOR_STATUS || '').trim() ||
@@ -68,6 +72,7 @@ export function getRuntimeSeoConfig(env = process.env) {
     yandexMetrikaWebvisor,
     botUsername,
     enablePartnerAirlineLogos,
+    newYearThemeEnabled,
   };
 }
 
