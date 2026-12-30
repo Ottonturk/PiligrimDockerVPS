@@ -14,6 +14,7 @@ const defaultAllowedRedirectHosts = [
   'kupibilet.ru',
   'cpa.kupibilet.ru',
   'travel.yandex.ru',
+  'ya.cc',
   'kiwi.com',
 ];
 
@@ -48,7 +49,17 @@ export const config = {
     calendarPerMinute: Number(process.env.CALENDAR_RATE_LIMIT_PER_MINUTE) || 60,
   },
   providers: {
+    enableYandexTravel: String(process.env.ENABLE_YANDEX_TRAVEL || 'false').trim().toLowerCase() === 'true',
     enableAmadeus: String(process.env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true',
+  },
+  yandexTravel: {
+    env: (process.env.YANDEX_TRAVEL_ENV || 'auto').toLowerCase(),
+    clid: process.env.YANDEX_TRAVEL_CLID || '',
+    vid: process.env.YANDEX_TRAVEL_VID || '',
+    erid: process.env.YANDEX_TRAVEL_ERID || '',
+    affiliateTemplate: process.env.YANDEX_TRAVEL_AFFILIATE_TEMPLATE || '',
+    apiUrl: process.env.YANDEX_TRAVEL_API_URL || '',
+    apiKey: process.env.YANDEX_TRAVEL_API_KEY || '',
   },
   amadeus: {
     env: (process.env.AMADEUS_ENV || 'mock').toLowerCase(),

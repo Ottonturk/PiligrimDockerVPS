@@ -15,6 +15,11 @@ import { isStrictRuLocalizationEnabled } from '../src/db/pool.js';
 import { sanitizeLogFields } from '../src/utils/logger.js';
 import { buildPartnerFallbackUrl } from '../src/adapters/amadeusAdapter.js';
 import {
+  buildYandexAffiliateUrl,
+  isYandexTravelMockMode,
+  normalizeYandexOffer,
+} from '../src/adapters/yandexTravelAdapter.js';
+import {
   buildAviasalesAffiliateUrl,
   buildLiveSearchFallback,
   estimateArrivalIso,
@@ -604,6 +609,8 @@ test('partnerComparisons builds Kupibilet (cpa.kupibilet.ru) and Trip.com (Trave
   const enabledBoth = getConfiguredComparisonPartners(
     { origin: 'MOW', destination: 'TYO', departureDate: '2027-07-15', adults: 1, userSource: 'web' },
     {
+      ENABLE_YANDEX_TRAVEL: 'true',
+      YANDEX_TRAVEL_CLID: '2748100',
       ENABLE_KUPIBILET: 'true',
       KUPIBILET_PARTNER_CODE: 'piligrim_cpa',
       ENABLE_TRIP_COM: 'true',
@@ -611,11 +618,135 @@ test('partnerComparisons builds Kupibilet (cpa.kupibilet.ru) and Trip.com (Trave
       TRAVELPAYOUTS_MARKER: '813511',
     }
   );
-  assert.equal(enabledBoth.length, 2);
+  assert.equal(enabledBoth.length, 3);
   assert.deepEqual(
     enabledBoth.map((p) => p.marketplace),
-    ['kupibilet', 'tripcom']
+    ['yandex', 'kupibilet', 'tripcom']
   );
+});
+
+test('yandexTravelAdapter builds referral links, deduplicates with Aviasales by flightHash, and ranks multi-provider results', async () => {
+  // Режимы: в production без API URL/ключа не отдаёт mock-данные
+  assert.equal(isYandexTravelMockMode({ NODE_ENV: 'production', YANDEX_TRAVEL_ENV: 'auto' }), false);
+  assert.equal(isYandexTravelMockMode({ NODE_ENV: 'test', YANDEX_TRAVEL_ENV: 'auto' }), true);
+  assert.equal(isYandexTravelMockMode({ NODE_ENV: 'production', YANDEX_TRAVEL_ENV: 'mock' }), true);
+
+  // Реферальные ссылки Яндекс Дистрибуции (affiliate_clid, affiliate_vid, erid, ya.cc шаблон)
+  const yaDefault = buildYandexAffiliateUrl({
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2027-07-15',
+    returnDate: '2027-07-22',
+    adults: 2,
+    clid: '2748100',
+    vid: 'piligrim_web',
+    erid: '2VtzqwTEST',
+  });
+  assert.ok(yaDefault.startsWith('https://travel.yandex.ru/avia/search/?'));
+  assert.ok(yaDefault.includes('pointFrom=MOW'));
+  assert.ok(yaDefault.includes('pointTo=IST'));
+  assert.ok(yaDefault.includes('affiliate_clid=2748100'));
+  assert.ok(yaDefault.includes('affiliate_vid=piligrim_web'));
+  assert.ok(yaDefault.includes('erid=2VtzqwTEST'));
+
+  const yaTemplate = buildYandexAffiliateUrl({
+    origin: 'MOW',
+    destination: 'AER',
+    departureDate: '2027-08-01',
+    clid: '2748100',
+    template: 'https://ya.cc/m/TestPartner?from={origin}&to={destination}&date={departureDate}',
+  });
+  assert.ok(yaTemplate.startsWith('https://ya.cc/m/TestPartner?'));
+  assert.ok(yaTemplate.includes('affiliate_clid=2748100'));
+
+  // Нормализация сырого оффера Яндекс Путешествий
+  const norm = normalizeYandexOffer(
+    {
+      id: 'ya-101',
+      price: { value: 13500, currency: 'RUB' },
+      baggageIncluded: true,
+      deepLink: 'https://travel.yandex.ru/avia/flights/SU-2130/',
+      itineraries: [
+        {
+          durationMin: 205,
+          stops: 0,
+          segments: [
+            {
+              carrierCode: 'SU',
+              carrierName: 'Аэрофлот',
+              number: '2130',
+              origin: 'MOW',
+              destination: 'IST',
+              departureAt: '2027-07-15T10:00:00',
+              arrivalAt: '2027-07-15T13:25:00',
+              durationMin: 205,
+            },
+          ],
+        },
+      ],
+    },
+    { origin: 'MOW', destination: 'IST', departureDate: '2027-07-15' }
+  );
+  assert.equal(norm.offer.source, 'yandex');
+  assert.equal(norm.offer.paymentRegion, 'RU');
+  assert.equal(norm.offer.baggageIncluded, true);
+  assert.equal(norm.itineraries[0].segments[0].flightNumber, 'SU-2130');
+  assert.match(norm.flightHash, /^[a-f0-9]{16}$/);
+
+  // Интеграция в searchAggregator и rankingService (Aviasales + Yandex Travel)
+  assert.deepEqual(getEnabledProviderKeys({ ENABLE_YANDEX_TRAVEL: 'false', ENABLE_AMADEUS: 'false' }), ['aviasales']);
+  assert.deepEqual(getEnabledProviderKeys({ ENABLE_YANDEX_TRAVEL: 'true', ENABLE_AMADEUS: 'false' }), [
+    'aviasales',
+    'yandex',
+  ]);
+
+  const prevEnableYandex = process.env.ENABLE_YANDEX_TRAVEL;
+  const prevYandexEnv = process.env.YANDEX_TRAVEL_ENV;
+  const prevTpEnv = process.env.TRAVELPAYOUTS_ENV;
+  try {
+    process.env.ENABLE_YANDEX_TRAVEL = 'true';
+    process.env.YANDEX_TRAVEL_ENV = 'mock';
+    process.env.TRAVELPAYOUTS_ENV = 'mock';
+
+    const combined = await aggregateFlightSearch({
+      origin: 'MOW',
+      destination: 'IST',
+      departureDate: '2027-07-15',
+      adults: 1,
+      bypassCache: true,
+    });
+
+    const allSources = new Set(combined.flatMap((f) => f.offers.map((o) => o.source)));
+    assert.ok(allSources.has('aviasales'));
+    assert.ok(allSources.has('yandex'));
+
+    // Рейс SU-2130 (13:00) присутствует у обоих провайдеров — должен склеиться в одну карточку с 2 офферами
+    const mergedSu = combined.find((f) => f.itineraries?.[0]?.segments?.[0]?.flightNumber === 'SU-2130');
+    assert.ok(mergedSu, 'SU-2130 should be present');
+    assert.equal(mergedSu.offers.length, 2);
+
+    // Ранжирование учитывает офферы Яндекс Путешествий (сортировка по цене и smart_score)
+    const rankedByPrice = rankFlights(combined, { sortBy: 'price_asc', fxRates: { RUB: 1, EUR: 100 } });
+    for (let i = 1; i < rankedByPrice.length; i += 1) {
+      assert.ok(rankedByPrice[i - 1].bestPriceRub <= rankedByPrice[i].bestPriceRub);
+    }
+    const rankedSu = rankedByPrice.find((f) => f.itineraries?.[0]?.segments?.[0]?.flightNumber === 'SU-2130');
+    assert.ok(rankedSu.availableSources.includes('yandex'));
+    assert.ok(rankedSu.availableSources.includes('aviasales'));
+    // Яндекс (18 900 ₽) дешевле Aviasales (19 400 ₽) — должен стоять первым в склеенной карточке
+    assert.equal(rankedSu.offers[0].source, 'yandex');
+    assert.ok(rankedSu.offers[0].priceBaseRub <= rankedSu.offers[1].priceBaseRub);
+
+    const rankedSmart = rankFlights(combined, { sortBy: 'smart_score', fxRates: { RUB: 1, EUR: 100 } });
+    assert.ok(rankedSmart.some((f) => f.offers[0].source === 'yandex'));
+  } finally {
+    if (prevEnableYandex === undefined) delete process.env.ENABLE_YANDEX_TRAVEL;
+    else process.env.ENABLE_YANDEX_TRAVEL = prevEnableYandex;
+    if (prevYandexEnv === undefined) delete process.env.YANDEX_TRAVEL_ENV;
+    else process.env.YANDEX_TRAVEL_ENV = prevYandexEnv;
+    if (prevTpEnv === undefined) delete process.env.TRAVELPAYOUTS_ENV;
+    else process.env.TRAVELPAYOUTS_ENV = prevTpEnv;
+  }
 });
 
 test('HTTP integration: Aviasales search, SSE, calendar, locations, and /go/:token compliance', async () => {
@@ -933,6 +1064,10 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
       DATABASE_URL: '',
       REDIS_URL: '',
       ENABLE_AMADEUS: 'false',
+      ENABLE_YANDEX_TRAVEL: 'true',
+      YANDEX_TRAVEL_ENV: 'mock',
+      YANDEX_TRAVEL_CLID: '2748100',
+      YANDEX_TRAVEL_VID: 'piligrim_test',
       TRAVELPAYOUTS_ENV: 'mock',
       TRAVELPAYOUTS_MARKER: '813511',
       ENABLE_KUPIBILET: 'true',
@@ -948,7 +1083,11 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
   try {
     await waitForHealth(baseUrl, proc);
 
-    // 1. POST /api/v1/search отдаёт и Aviasales-выдачу, и оба партнёра сравнения с /go/:token
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const healthData = await healthRes.json();
+    assert.deepEqual(healthData.providers, ['aviasales', 'yandex']);
+
+    // 1. POST /api/v1/search отдаёт ранжированную выдачу Aviasales + Яндекс Путешествия и 3 партнёра сравнения с /go/:token
     const searchRes = await fetch(`${baseUrl}/api/v1/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -961,16 +1100,30 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
     });
     assert.equal(searchRes.status, 200);
     const data = await searchRes.json();
+    assert.deepEqual(data.activeProviders, ['aviasales', 'yandex']);
     assert.ok(data.items.length > 0);
-    assert.ok(data.liveSearchRedirectUrl.startsWith(`${baseUrl}/go/`));
-    assert.equal(data.partnerComparisons.length, 2);
+    const yandexOffer = data.items.flatMap((f) => f.offers).find((o) => o.source === 'yandex');
+    assert.ok(yandexOffer?.redirectUrl?.startsWith(`${baseUrl}/go/`));
+    const mergedFlight = data.items.find((f) => f.offers.length >= 2);
+    assert.ok(mergedFlight, 'Expected at least one flight card merged across Aviasales + Yandex Travel');
 
+    assert.ok(data.liveSearchRedirectUrl.startsWith(`${baseUrl}/go/`));
+    assert.equal(data.partnerComparisons.length, 3);
+
+    const yaCmp = data.partnerComparisons.find((p) => p.marketplace === 'yandex');
     const kb = data.partnerComparisons.find((p) => p.marketplace === 'kupibilet');
     const trip = data.partnerComparisons.find((p) => p.marketplace === 'tripcom');
+    assert.ok(yaCmp?.redirectUrl?.startsWith(`${baseUrl}/go/`));
     assert.ok(kb?.redirectUrl?.startsWith(`${baseUrl}/go/`));
     assert.ok(trip?.redirectUrl?.startsWith(`${baseUrl}/go/`));
 
-    // 2. /go/:token редиректит 302 с noindex/no-store на kupibilet.ru и tp.media (Trip.com)
+    // 2. /go/:token редиректит 302 с noindex/no-store на travel.yandex.ru, kupibilet.ru и tp.media (Trip.com)
+    const yaOfferRedir = await fetch(yandexOffer.redirectUrl, { redirect: 'manual' });
+    assert.equal(yaOfferRedir.status, 302);
+    assert.equal(yaOfferRedir.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.ok(yaOfferRedir.headers.get('location').includes('travel.yandex.ru/avia/search/'));
+    assert.ok(yaOfferRedir.headers.get('location').includes('affiliate_clid=2748100'));
+
     const kbRedir = await fetch(kb.redirectUrl, { redirect: 'manual' });
     assert.equal(kbRedir.status, 302);
     assert.equal(kbRedir.headers.get('x-robots-tag'), 'noindex, nofollow');
@@ -990,7 +1143,7 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
     const doneMatch = sseText.match(/event: done\ndata: (.+)\n/);
     assert.ok(doneMatch, 'SSE stream must emit done event');
     const donePayload = JSON.parse(doneMatch[1]);
-    assert.equal(donePayload.partnerComparisons.length, 2);
+    assert.equal(donePayload.partnerComparisons.length, 3);
   } finally {
     proc.kill('SIGTERM');
   }

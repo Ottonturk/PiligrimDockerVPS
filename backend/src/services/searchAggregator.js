@@ -1,25 +1,28 @@
 import { redis } from '../db/redis.js';
 import { isTravelpayoutsMockMode, searchTravelpayoutsFlights } from '../adapters/travelpayoutsAdapter.js';
+import { isYandexTravelMockMode, searchYandexFlights } from '../adapters/yandexTravelAdapter.js';
 import { searchAmadeusFlights } from '../adapters/amadeusAdapter.js';
-// По мере подключения российских агрегаторов добавьте сюда:
-// import { searchYandexFlights } from '../adapters/yandexTravelAdapter.js';
 
 const FLIGHT_ADAPTERS = {
   aviasales: searchTravelpayoutsFlights,
+  yandex: searchYandexFlights,
   amadeus: searchAmadeusFlights,
-  // yandex: searchYandexFlights,
 };
 
 const CACHE_TTL_SECONDS = 900; // 15 минут
 
 /**
  * Возвращает список активных провайдеров с учётом приоритета РФ-источников.
- * По умолчанию активен только Travelpayouts / Aviasales; Amadeus включается
- * явным флагом ENABLE_AMADEUS=true.
+ * По умолчанию активен Travelpayouts / Aviasales; Яндекс Путешествия (ENABLE_YANDEX_TRAVEL=true)
+ * и Amadeus (ENABLE_AMADEUS=true) включаются явными флагами в .env.
  */
-export function getEnabledProviderKeys() {
+export function getEnabledProviderKeys(env = process.env) {
   const keys = ['aviasales'];
-  const enableAmadeus = String(process.env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true';
+  const enableYandex = String(env.ENABLE_YANDEX_TRAVEL || 'false').trim().toLowerCase() === 'true';
+  if (enableYandex) {
+    keys.push('yandex');
+  }
+  const enableAmadeus = String(env.ENABLE_AMADEUS || 'false').trim().toLowerCase() === 'true';
   if (enableAmadeus) {
     keys.push('amadeus');
   }
@@ -36,6 +39,7 @@ function buildCacheKey({ origin, destination, departureDate, returnDate, adults,
     .sort()
     .map((p) => {
       if (p === 'aviasales') return `aviasales:${isTravelpayoutsMockMode() ? 'mock' : 'live'}`;
+      if (p === 'yandex') return `yandex:${isYandexTravelMockMode() ? 'mock' : 'live'}`;
       if (p === 'amadeus') return `amadeus:${(process.env.AMADEUS_ENV || 'mock').toLowerCase()}`;
       return p;
     })

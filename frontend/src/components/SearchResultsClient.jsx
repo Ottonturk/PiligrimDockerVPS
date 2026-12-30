@@ -51,9 +51,13 @@ function filterAndSortFlights(
     }
     if (offers.length === 0) continue;
 
-    const sortedOffers = [...offers].sort(
-      (a, b) => Number(a.priceBaseRub ?? a.priceOriginal) - Number(b.priceBaseRub ?? b.priceOriginal)
-    );
+    const sortedOffers = [...offers].sort((a, b) => {
+      const priceDiff = Number(a.priceBaseRub ?? a.priceOriginal) - Number(b.priceBaseRub ?? b.priceOriginal);
+      if (priceDiff !== 0) return priceDiff;
+      const bagDiff = Number(Boolean(b.baggageIncluded)) - Number(Boolean(a.baggageIncluded));
+      if (bagDiff !== 0) return bagDiff;
+      return Number(Boolean(a.isReferencePrice)) - Number(Boolean(b.isReferencePrice));
+    });
     const best = sortedOffers[0];
 
     filtered.push({

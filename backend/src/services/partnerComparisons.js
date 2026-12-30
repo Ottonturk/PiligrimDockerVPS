@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { redis } from '../db/redis.js';
+import { buildYandexAffiliateUrl } from '../adapters/yandexTravelAdapter.js';
 
 /**
  * Универсальный модуль партнёрских сравнений (Способ А — диплинки с трекингом /go/:token).
@@ -174,7 +175,42 @@ export function getConfiguredComparisonPartners(
   const d = String(destination || '').trim().toUpperCase();
   if (!o || !d || !departureDate) return list;
 
-  // 1. Купибилет (cpa.kupibilet.ru / Admitad / Affilza)
+  // 1. Яндекс Путешествия (Яндекс Дистрибуция https://yandex.ru/support/travel-distr/ru/steps)
+  // Включается через ENABLE_YANDEX_COMPARISON=true (или автоматически при ENABLE_YANDEX_TRAVEL=true с заданным CLID/шаблоном)
+  const yandexClid = String(env.YANDEX_TRAVEL_CLID || '').trim();
+  const yandexTemplate = String(env.YANDEX_TRAVEL_AFFILIATE_TEMPLATE || '').trim();
+  const yandexCompareEnabled =
+    isTruthyFlag(env.ENABLE_YANDEX_COMPARISON) ||
+    (isTruthyFlag(env.ENABLE_YANDEX_TRAVEL) && Boolean(yandexClid || yandexTemplate));
+  if (yandexCompareEnabled && (yandexClid || yandexTemplate)) {
+    const subId = `cmp_ya_${userSource}_${o}_${d}`.slice(0, 64);
+    const affiliateUrl = buildYandexAffiliateUrl({
+      origin: o,
+      destination: d,
+      departureDate,
+      returnDate,
+      adults,
+      clid: yandexClid,
+      vid: String(env.YANDEX_TRAVEL_VID || subId).trim(),
+      erid: String(env.YANDEX_TRAVEL_ERID || '').trim(),
+      template: yandexTemplate,
+    });
+    if (affiliateUrl) {
+      list.push({
+        id: 'yandex',
+        marketplace: 'yandex',
+        labelRu: 'Яндекс Путешествия',
+        labelEn: 'Yandex Travel',
+        paymentRegion: 'RU',
+        badgeRu: 'Карты РФ · Кэшбэк Плюса',
+        badgeEn: 'RU cards · Yandex Travel',
+        subId,
+        affiliateUrl,
+      });
+    }
+  }
+
+  // 2. Купибилет (cpa.kupibilet.ru / Admitad / Affilza)
   if (isTruthyFlag(env.ENABLE_KUPIBILET)) {
     const subId = `cmp_kb_${userSource}_${o}_${d}`.slice(0, 64);
     const affiliateUrl = buildKupibiletSearchUrl({

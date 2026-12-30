@@ -74,15 +74,24 @@ export function rankFlights(
     const maxStops = getMaxStops(flight.itineraries);
     if (filterDirect && maxStops > 0) continue;
 
-    // 3. Сортируем офферы внутри карточки по возрастанию цены в базовой валюте (RUB)
-    validOffers.sort((a, b) => a.priceBaseRub - b.priceBaseRub);
+    // 3. Сортируем офферы внутри карточки по возрастанию цены в базовой валюте (RUB);
+    // при равной цене (объективный tie-breaker, 149-ФЗ ст. 10.2-2) выше идёт оффер с багажом и реальной (не справочной) ценой.
+    validOffers.sort((a, b) => {
+      const priceDiff = a.priceBaseRub - b.priceBaseRub;
+      if (priceDiff !== 0) return priceDiff;
+      const bagDiff = Number(Boolean(b.baggageIncluded)) - Number(Boolean(a.baggageIncluded));
+      if (bagDiff !== 0) return bagDiff;
+      return Number(Boolean(a.isReferencePrice)) - Number(Boolean(b.isReferencePrice));
+    });
 
     const bestOffer = validOffers[0];
     const totalDurationMin = getTotalDurationMinutes(flight.itineraries);
+    const availableSources = Array.from(new Set(validOffers.map((o) => o.source).filter(Boolean)));
 
     list.push({
       ...flight,
       offers: validOffers,
+      availableSources,
       bestPrice: bestOffer.priceOriginal,
       bestCurrency: bestOffer.currency,
       bestPriceRub: bestOffer.priceBaseRub,
