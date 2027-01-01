@@ -31,6 +31,7 @@ import {
   generateWeeklyDigestPosts,
   getConfiguredDigestTargets,
   getIsoWeekKey,
+  isDigestEnabled,
   parseDigestTargets,
   publishDigestToTargets,
   shouldSendWeeklyDigestNow,
@@ -346,4 +347,11 @@ test('parseDigestTargets & publishDigestToTargets handle public/private channels
   const topicCalls = sentCalls.filter((c) => c.chatId === '-1009876543210');
   assert.equal(topicCalls.length, 2);
   assert.equal(topicCalls[0].options.message_thread_id, 42);
+
+  // DIGEST_ENABLED kill-switch
+  assert.equal(isDigestEnabled({}), true);
+  assert.equal(isDigestEnabled({ DIGEST_ENABLED: 'true' }), true);
+  assert.equal(isDigestEnabled({ DIGEST_ENABLED: 'false' }), false);
+  assert.equal(isDigestEnabled({ DIGEST_ENABLED: 'off' }), false);
+  assert.equal(isDigestEnabled({ DIGEST_ENABLED: '0' }), false);
 });

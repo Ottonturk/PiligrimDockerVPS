@@ -20,8 +20,9 @@ export default function ShareActionButton({
   compact = false,
 }) {
   const [copied, setCopied] = useState(false);
-  const { isTma, openPartnerLink } = useTelegram();
+  const { isTma, openPartnerLink, canShowTelegramShare } = useTelegram();
   const isEn = locale === 'en';
+  const showTgShare = isTma || canShowTelegramShare(locale);
 
   const defaultLabel = isEn ? 'Share' : 'Поделиться';
   const copiedLabel = isEn ? 'Link copied ✓' : 'Ссылка скопирована ✓';
@@ -103,17 +104,19 @@ export default function ShareActionButton({
         {copied ? copiedLabel : `📤 ${label || defaultLabel}`}
       </button>
 
-      <a
-        href={tgShareHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="btn btn--secondary btn--sm share-btn share-btn--tg"
-        onClick={handleTelegramClick}
-        title={isEn ? 'Share in Telegram' : 'Отправить в Telegram'}
-        aria-label={isEn ? 'Share in Telegram' : 'Отправить в Telegram'}
-      >
-        ✈ TG
-      </a>
+      {showTgShare ? (
+        <a
+          href={tgShareHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn--secondary btn--sm share-btn share-btn--tg"
+          onClick={handleTelegramClick}
+          title={isEn ? 'Share in Telegram' : 'Отправить в Telegram'}
+          aria-label={isEn ? 'Share in Telegram' : 'Отправить в Telegram'}
+        >
+          ✈ TG
+        </a>
+      ) : null}
     </div>
   );
 }
