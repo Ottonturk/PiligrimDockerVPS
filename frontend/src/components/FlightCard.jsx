@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import {
+  SITE_CONFIG,
   formatIsoDuration,
   formatShortDate,
   formatTime,
@@ -11,6 +12,8 @@ import {
 import { useTelegram } from './TelegramProvider.jsx';
 import { useCurrency } from './CurrencyProvider.jsx';
 import AirlineLogo from './AirlineLogo.jsx';
+import ShareActionButton from './ShareActionButton.jsx';
+import { buildTicketSharePayload } from '../lib/shareUtils.js';
 import { trackGoal } from '../lib/analytics.js';
 import { getLocaleFromPathname } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
@@ -23,6 +26,28 @@ export default function FlightCard({ flight, locale: localeProp }) {
   const { formatConvertedPrice } = useCurrency();
   const itineraries = flight.itineraries || [];
   const offers = flight.offers || [];
+  const firstLeg = itineraries[0];
+  const firstSeg0 = firstLeg?.segments?.[0];
+  const lastSeg0 = firstLeg?.segments?.[firstLeg.segments.length - 1];
+  const returnLeg = itineraries[1];
+  const returnSeg0 = returnLeg?.segments?.[0];
+  const bestOffer = offers[0];
+
+  const sharePayload =
+    firstSeg0 && lastSeg0
+      ? buildTicketSharePayload({
+          siteUrl: SITE_CONFIG.siteUrl,
+          locale,
+          origin: firstSeg0.origin,
+          destination: lastSeg0.destination,
+          departureDate: String(firstSeg0.departureAt || '').slice(0, 10),
+          returnDate: returnSeg0 ? String(returnSeg0.departureAt || '').slice(0, 10) : '',
+          priceText: bestOffer
+            ? formatConvertedPrice(bestOffer.priceOriginal, bestOffer.currency, locale)
+            : '',
+          carrierName: firstSeg0.carrierName || firstSeg0.carrierCode,
+        })
+      : null;
 
   return (
     <article className="card flight-card">
@@ -130,6 +155,21 @@ export default function FlightCard({ flight, locale: localeProp }) {
             </div>
           );
         })}
+
+        {sharePayload ? (
+          <div className="flight-card__share">
+            <ShareActionButton
+              url={sharePayload.url}
+              text={sharePayload.text}
+              title={sharePayload.title}
+              campaign={sharePayload.campaign}
+              content={sharePayload.content}
+              locale={locale}
+              label={locale === 'en' ? 'Share ticket' : 'Поделиться билетом'}
+              compact
+            />
+          </div>
+        ) : null}
       </div>
     </article>
   );

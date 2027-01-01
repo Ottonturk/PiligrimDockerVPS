@@ -27,6 +27,8 @@ const SEED_LOCATIONS = [
   { code: 'KJA', type: 'city', nameRu: 'Красноярск', nameEn: 'Krasnoyarsk', countryRu: 'Россия', countryCode: 'RU', popular: true },
   { code: 'IKT', type: 'city', nameRu: 'Иркутск', nameEn: 'Irkutsk', countryRu: 'Россия', countryCode: 'RU', popular: true },
   { code: 'VVO', type: 'city', nameRu: 'Владивосток', nameEn: 'Vladivostok', countryRu: 'Россия', countryCode: 'RU', popular: true },
+  { code: 'KHV', type: 'city', nameRu: 'Хабаровск', nameEn: 'Khabarovsk', countryRu: 'Россия', countryCode: 'RU', popular: true },
+  { code: 'YKS', type: 'city', nameRu: 'Якутск', nameEn: 'Yakutsk', countryRu: 'Россия', countryCode: 'RU', popular: true },
   { code: 'GOJ', type: 'city', nameRu: 'Нижний Новгород', nameEn: 'Nizhny Novgorod', countryRu: 'Россия', countryCode: 'RU', popular: true },
   { code: 'CEK', type: 'city', nameRu: 'Челябинск', nameEn: 'Chelyabinsk', countryRu: 'Россия', countryCode: 'RU', popular: true },
   { code: 'PEE', type: 'city', nameRu: 'Пермь', nameEn: 'Perm', countryRu: 'Россия', countryCode: 'RU', popular: true },

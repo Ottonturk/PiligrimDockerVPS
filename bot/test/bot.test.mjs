@@ -247,12 +247,12 @@ test('weeklyDigest builds <= 5 category posts with Track Price and Share buttons
       `Post ${post.categoryKey} must have Track Price deep-link button`
     );
     assert.ok(
-      buttons.some((b) => b.text.includes('Поделиться') && b.url?.startsWith('https://t.me/share/url?')),
-      `Post ${post.categoryKey} must have Share button`
+      buttons.some((b) => b.text.includes('Поделиться') && b.url?.startsWith('https://t.me/share/url?') && b.url?.includes('utm_medium%3Ddigest_share')),
+      `Post ${post.categoryKey} must have Share button with UTM tags`
     );
     assert.ok(
-      buttons.some((b) => b.url?.startsWith('https://piligrim.io/flights/')),
-      `Post ${post.categoryKey} must link to route calendar page`
+      buttons.some((b) => b.url?.startsWith('https://piligrim.io/flights/') && b.url?.includes('utm_source=telegram')),
+      `Post ${post.categoryKey} must link to route calendar page with UTM tags`
     );
   }
 

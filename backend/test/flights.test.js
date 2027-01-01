@@ -1144,6 +1144,19 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
     assert.ok(doneMatch, 'SSE stream must emit done event');
     const donePayload = JSON.parse(doneMatch[1]);
     assert.equal(donePayload.partnerComparisons.length, 3);
+
+    // 4. GET /api/v1/explore — витрина «Куда улететь из моего города» + фильтр maxPrice & direct + 400 валидация
+    const exploreRes = await fetch(`${baseUrl}/api/v1/explore?origin=VVO&maxPrice=25000&direct=true&limit=8`);
+    assert.equal(exploreRes.status, 200);
+    const exploreData = await exploreRes.json();
+    assert.equal(exploreData.origin, 'VVO');
+    assert.equal(exploreData.originNameRu, 'Владивосток');
+    assert.ok(Array.isArray(exploreData.items) && exploreData.items.length > 0);
+    assert.ok(exploreData.items.every((item) => item.destination !== 'VVO' && item.price <= 25000 && item.transfers === 0));
+    assert.ok(exploreData.items.every((item) => Boolean(item.destinationNameRu && item.destinationNameEn)));
+
+    const badExplore = await fetch(`${baseUrl}/api/v1/explore?origin=INVALID`);
+    assert.equal(badExplore.status, 400);
   } finally {
     proc.kill('SIGTERM');
   }

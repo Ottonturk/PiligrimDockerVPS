@@ -147,6 +147,7 @@ export default function Header({ newYearTheme = true }) {
 
   const navLinks = [
     { base: '/', label: dict.nav.search },
+    { base: '/explore', label: dict.nav.explore },
     { base: '/flights', label: dict.nav.flights },
     { base: '/about', label: dict.nav.about },
     { base: '/contacts', label: dict.nav.contacts },

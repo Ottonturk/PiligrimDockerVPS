@@ -50,6 +50,19 @@ import {
 } from '../src/lib/consent.js';
 import { getRouteArtworkUrl, getRouteVisualVariant } from '../src/lib/artwork.js';
 import {
+  ORIGIN_HUBS,
+  getAllOriginHubSlugs,
+  getLocalizedOriginHubBySlug,
+  getOriginHubBySlug,
+} from '../src/lib/originHubsCatalog.js';
+import {
+  buildCalendarSharePayload,
+  buildOriginHubSharePayload,
+  buildTelegramShareIntentUrl,
+  buildTicketSharePayload,
+  buildUtmUrl,
+} from '../src/lib/shareUtils.js';
+import {
   buildAlertBotDeepLink,
   buildAlertsCabinetBotLink,
   normalizeBotUsername,
@@ -460,4 +473,74 @@ test('currency conversion, airline badges, and OpenGraph image URL builders work
   // Partner comparison dictionary labels (RU + EN-GB)
   assert.ok(getDictionary('ru').searchPage.compareAlsoTitle.includes('партнёров'));
   assert.ok(getDictionary('en').searchPage.compareAlsoTitle.includes('partner'));
+});
+
+test('regional origin hubs catalog (9 hubs) and UTM share builders are complete and anti-doorway safe', () => {
+  const slugs = getAllOriginHubSlugs();
+  assert.deepEqual(slugs, ['mow', 'led', 'aer', 'svx', 'kzn', 'ovb', 'vvo', 'khv', 'yks']);
+  assert.equal(ORIGIN_HUBS.length, 9);
+
+  // Чужой slug возвращает null (страница /from/fake вернёт 404)
+  assert.equal(getOriginHubBySlug('fake-city'), null);
+  assert.equal(getLocalizedOriginHubBySlug('unknown', 'en'), null);
+
+  for (const slug of slugs) {
+    const ru = getLocalizedOriginHubBySlug(slug, 'ru');
+    const en = getLocalizedOriginHubBySlug(slug, 'en');
+    assert.ok(ru && en);
+    assert.match(ru.iata, /^[A-Z]{3}$/);
+    assert.ok(ru.airports.length >= 1 && en.airports.length >= 1);
+    assert.ok(ru.faq.length >= 3 && en.faq.length >= 3);
+    assert.ok(ru.heroText.length > 40 && en.heroText.length > 40);
+  }
+
+  // UTM-ссылки и шаринг билета / графика / хаба
+  const utmUrl = buildUtmUrl('https://piligrim.io/flights/mow-ist?tab=1', {
+    source: 'piligrim_web',
+    medium: 'share',
+    campaign: 'price_calendar',
+    content: 'mow-ist_2027-02',
+  });
+  const parsedUtm = new URL(utmUrl);
+  assert.equal(parsedUtm.searchParams.get('tab'), '1');
+  assert.equal(parsedUtm.searchParams.get('utm_source'), 'piligrim_web');
+  assert.equal(parsedUtm.searchParams.get('utm_medium'), 'share');
+  assert.equal(parsedUtm.searchParams.get('utm_campaign'), 'price_calendar');
+  assert.equal(parsedUtm.searchParams.get('utm_content'), 'mow-ist_2027-02');
+
+  const ticketShare = buildTicketSharePayload({
+    siteUrl: 'https://piligrim.io',
+    locale: 'ru',
+    origin: 'MOW',
+    destination: 'IST',
+    departureDate: '2027-07-15',
+    priceText: '15 400 ₽',
+    carrierName: 'Turkish Airlines',
+  });
+  assert.ok(ticketShare.url.includes('utm_campaign=ticket_card'));
+  assert.ok(ticketShare.url.includes('utm_content=mow-ist'));
+  assert.ok(ticketShare.text.includes('MOW → IST'));
+
+  const calShare = buildCalendarSharePayload({
+    siteUrl: 'https://piligrim.io',
+    locale: 'en',
+    origin: 'LED',
+    destination: 'DXB',
+    month: '2027-03',
+    minPriceText: '£210',
+  });
+  assert.ok(calShare.url.startsWith('https://piligrim.io/en/flights/led-dxb?'));
+  assert.ok(calShare.url.includes('utm_campaign=price_calendar'));
+
+  const hubShare = buildOriginHubSharePayload({
+    siteUrl: 'https://piligrim.io',
+    locale: 'ru',
+    originIata: 'VVO',
+    originName: 'Владивосток',
+  });
+  assert.ok(hubShare.url.startsWith('https://piligrim.io/from/vvo?'));
+  assert.ok(hubShare.url.includes('utm_campaign=origin_hub'));
+
+  const tgIntent = buildTelegramShareIntentUrl(hubShare.url, hubShare.text);
+  assert.ok(tgIntent.startsWith('https://t.me/share/url?'));
 });

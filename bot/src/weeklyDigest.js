@@ -76,6 +76,27 @@ export function suggestAlertTargetRub(priceRub) {
   return Math.max(2000, Math.round((num * 0.9) / 500) * 500);
 }
 
+export function appendUtmParams(
+  rawUrl,
+  {
+    source = 'telegram',
+    medium = 'digest',
+    campaign = 'weekly_deals',
+    content = '',
+  } = {}
+) {
+  try {
+    const parsed = new URL(String(rawUrl || 'https://piligrim.io'));
+    if (source) parsed.searchParams.set('utm_source', String(source));
+    if (medium) parsed.searchParams.set('utm_medium', String(medium));
+    if (campaign) parsed.searchParams.set('utm_campaign', String(campaign));
+    if (content) parsed.searchParams.set('utm_content', String(content));
+    return parsed.toString();
+  } catch {
+    return String(rawUrl || 'https://piligrim.io');
+  }
+}
+
 export function buildTelegramShareUrl(targetUrl, shareText) {
   const params = new URLSearchParams({
     url: String(targetUrl || 'https://piligrim.io'),
@@ -129,7 +150,12 @@ export function buildDigestCategoryPost(
   ];
 
   for (const item of sorted) {
-    const routeUrl = `${base}/flights/${item.slug}`;
+    const routeUrl = appendUtmParams(`${base}/flights/${item.slug}`, {
+      source: 'telegram',
+      medium: 'digest',
+      campaign: `weekly_${category.key}`,
+      content: item.slug,
+    });
     const stopsBadge = item.cheapest.transfers === 0 ? 'прямой' : `пересадок: ${item.cheapest.transfers}`;
     lines.push(
       `• <a href="${routeUrl}"><b>${item.label}</b></a> — от <b>${formatBotRub(item.cheapest.price, 'ru')}</b> ` +
@@ -142,7 +168,18 @@ export function buildDigestCategoryPost(
     `<i>Цены актуальны на момент публикации · Без наценок и комиссий на piligrim.io</i>`
   );
 
-  const featuredUrl = `${base}/flights/${featured.slug}`;
+  const featuredUrl = appendUtmParams(`${base}/flights/${featured.slug}`, {
+    source: 'telegram',
+    medium: 'digest',
+    campaign: `weekly_${category.key}`,
+    content: `${featured.slug}_cta`,
+  });
+  const featuredShareTarget = appendUtmParams(`${base}/flights/${featured.slug}`, {
+    source: 'telegram',
+    medium: 'digest_share',
+    campaign: `weekly_${category.key}`,
+    content: featured.slug,
+  });
   const targetRub = suggestAlertTargetRub(featured.cheapest.price);
   const trackUrl = buildAlertStartLink({
     botUsername,
@@ -152,7 +189,7 @@ export function buildDigestCategoryPost(
     targetPriceRub: targetRub,
   });
   const shareText = `${category.title}: ${featured.label} от ${formatBotRub(featured.cheapest.price, 'ru')}!`;
-  const shareUrl = buildTelegramShareUrl(featuredUrl, shareText);
+  const shareUrl = buildTelegramShareUrl(featuredShareTarget, shareText);
 
   const keyboard = new InlineKeyboard()
     .url(`🔔 Следить за ценой (${featured.origin}→${featured.destination})`, trackUrl)

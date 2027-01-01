@@ -2357,3 +2357,253 @@ html.is-tma .hero {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Explore Widget («Куда улететь из моего города»), Regional Hubs & Share UTM
+   ========================================================================== */
+
+.explore-widget__actions,
+.calendar-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.explore-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.explore-city-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.explore-city-chip:hover {
+  border-color: var(--brand-primary);
+}
+
+.explore-city-chip--active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #ffffff;
+}
+
+.explore-city-chip__code {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.explore-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  margin-bottom: 14px;
+}
+
+.explore-budgets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.explore-controls__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.explore-month-select {
+  width: auto;
+  min-width: 168px;
+  padding: 6px 10px;
+  font-size: 13px;
+  height: auto;
+}
+
+.explore-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .explore-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .explore-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.explore-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.explore-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand-primary);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+}
+
+.explore-card--skeleton {
+  min-height: 148px;
+  background: linear-gradient(90deg, rgba(16, 29, 50, 0.04) 25%, rgba(16, 29, 50, 0.09) 50%, rgba(16, 29, 50, 0.04) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+.explore-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.explore-card__city {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+.explore-card__country {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.explore-card__price {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--brand-accent, #c93b32);
+}
+
+.explore-card__price strong {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.explore-card__footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.explore-card__cta {
+  font-weight: 700;
+  color: var(--brand-primary);
+}
+
+.explore-empty {
+  padding: 20px;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-color);
+  background: var(--bg-page);
+}
+
+.hub-links-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.hub-link-pill:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+
+.hub-link-pill__code {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.share-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.share-btn--copied {
+  border-color: var(--brand-success, #16a34a);
+  color: var(--brand-success, #16a34a);
+}
+
+.share-btn--tg {
+  padding-inline: 10px;
+}
+
+.flight-card__share {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+}

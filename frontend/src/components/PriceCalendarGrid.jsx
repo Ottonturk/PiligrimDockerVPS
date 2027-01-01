@@ -3,11 +3,13 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { formatMonthTitle, formatShortDate, getStopsLabel } from '../lib/formatters.js';
+import { SITE_CONFIG, formatMonthTitle, formatShortDate, getStopsLabel } from '../lib/formatters.js';
 import { buildPriceChartBars } from '../lib/uxHelpers.js';
+import { buildCalendarSharePayload } from '../lib/shareUtils.js';
 import { useTelegram } from './TelegramProvider.jsx';
 import { useCurrency } from './CurrencyProvider.jsx';
 import AirlineLogo from './AirlineLogo.jsx';
+import ShareActionButton from './ShareActionButton.jsx';
 import { getLocaleFromPathname, localizePath } from '../lib/i18n/config.js';
 import { getDictionary } from '../lib/i18n/dictionaries.js';
 
@@ -82,6 +84,21 @@ export default function PriceCalendarGrid({
   );
   const activeHintBar = hoveredBar || cheapestBar;
   const searchBase = localizePath('/search', locale);
+  const minPriceFormatted = minPrice
+    ? formatConvertedPrice(minPrice, calendar?.currency || 'RUB', locale)
+    : '';
+  const calendarShare = useMemo(
+    () =>
+      buildCalendarSharePayload({
+        siteUrl: SITE_CONFIG.siteUrl,
+        locale,
+        origin,
+        destination,
+        month: selectedMonth,
+        minPriceText: minPriceFormatted,
+      }),
+    [locale, origin, destination, selectedMonth, minPriceFormatted]
+  );
 
   return (
     <div className="card">
@@ -93,19 +110,31 @@ export default function PriceCalendarGrid({
           <p className="section__subtitle">{dict.subtitle}</p>
         </div>
 
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={directOnly}
-            disabled={loading}
-            onChange={(e) => {
-              const nextDirect = e.target.checked;
-              setDirectOnly(nextDirect);
-              loadMonth(selectedMonth, nextDirect);
-            }}
+        <div className="calendar-header-actions">
+          <ShareActionButton
+            url={calendarShare.url}
+            text={calendarShare.text}
+            title={calendarShare.title}
+            campaign={calendarShare.campaign}
+            content={calendarShare.content}
+            locale={locale}
+            label={locale === 'en' ? 'Share chart' : 'Поделиться графиком'}
+            compact
           />
-          <span>{dict.directOnly}</span>
-        </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={directOnly}
+              disabled={loading}
+              onChange={(e) => {
+                const nextDirect = e.target.checked;
+                setDirectOnly(nextDirect);
+                loadMonth(selectedMonth, nextDirect);
+              }}
+            />
+            <span>{dict.directOnly}</span>
+          </label>
+        </div>
       </div>
 
       <div className="month-tabs" role="tablist" aria-label={dict.titlePrefix}>

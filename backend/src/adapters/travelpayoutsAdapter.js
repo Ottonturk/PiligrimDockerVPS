@@ -737,3 +737,184 @@ export async function getCalendarPrices({
 
   return result;
 }
+
+/**
+ * Mock-подборка «Куда улететь из города» для локальной разработки и автотестов.
+ */
+function getMockExploreDeals({ origin, month = '', direct = false }) {
+  const o = String(origin || 'MOW').toUpperCase();
+  const baseDate = /^\d{4}-\d{2}$/.test(month)
+    ? `${month}-14`
+    : new Date(Date.now() + 21 * 86400_000).toISOString().slice(0, 10);
+
+  const presets = [
+    { destination: 'LED', price: 4800, transfers: 0, airline: 'DP', durationMin: 90 },
+    { destination: 'AER', price: 6900, transfers: 0, airline: 'SU', durationMin: 215 },
+    { destination: 'MSQ', price: 7400, transfers: 0, airline: 'B2', durationMin: 85 },
+    { destination: 'KZN', price: 5400, transfers: 0, airline: 'S7', durationMin: 95 },
+    { destination: 'MOW', price: 6200, transfers: 0, airline: 'SU', durationMin: 120 },
+    { destination: 'EVN', price: 11800, transfers: 0, airline: 'A4', durationMin: 225 },
+    { destination: 'GYD', price: 12900, transfers: 0, airline: 'J2', durationMin: 195 },
+    { destination: 'IST', price: 15400, transfers: 0, airline: 'TK', durationMin: 295 },
+    { destination: 'TAS', price: 16200, transfers: 0, airline: 'HY', durationMin: 245 },
+    { destination: 'DXB', price: 21500, transfers: 0, airline: 'FZ', durationMin: 330 },
+    { destination: 'AYT', price: 18400, transfers: 0, airline: 'PC', durationMin: 290 },
+    { destination: 'PEK', price: 26800, transfers: 0, airline: 'SU', durationMin: 440 },
+    { destination: 'BKK', price: 32900, transfers: 1, airline: 'S7', durationMin: 590 },
+    { destination: 'HKT', price: 36500, transfers: 1, airline: 'SU', durationMin: 615 },
+    { destination: 'TYO', price: 41200, transfers: 1, airline: 'CA', durationMin: 660 },
+    { destination: 'MLE', price: 44900, transfers: 1, airline: 'EK', durationMin: 640 },
+  ];
+
+  // Небольшой сдвиг цены в зависимости от города вылета, чтобы города реалистично отличались
+  const shift = ((o.charCodeAt(0) + o.charCodeAt(1) + o.charCodeAt(2)) % 7) * 450;
+
+  return presets
+    .filter((item) => item.destination !== o && (!direct || item.transfers === 0))
+    .map((item, idx) => {
+      const dayNum = String(Math.min(27, 8 + (idx % 18))).padStart(2, '0');
+      const depDate = `${baseDate.slice(0, 7)}-${dayNum}`;
+      return {
+        origin: o,
+        destination: item.destination,
+        departureDate: depDate,
+        price: item.price + shift,
+        currency: 'RUB',
+        airline: item.airline,
+        airlineName: getAirlineName(item.airline),
+        transfers: item.transfers,
+        durationMin: item.durationMin,
+      };
+    })
+    .sort((a, b) => a.price - b.price);
+}
+
+/**
+ * Самые выгодные направления из выбранного города («Куда улететь из моего города»).
+ * Travelpayouts Data API v3: /aviasales/v3/prices_for_dates без destination (unique=true, sorting=price).
+ * Кэшируется в Redis на 6 часов.
+ */
+export async function getExploreDeals({
+  origin,
+  month = '', // YYYY-MM или '' для ближайших дат
+  direct = false,
+  limit = 24,
+  currencyCode = 'RUB',
+}) {
+  const o = String(origin || '').trim().toUpperCase();
+  const safeMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || '').trim())
+    ? String(month).trim()
+    : '';
+  const cur = String(currencyCode || 'RUB').toUpperCase();
+  const safeLimit = Math.min(30, Math.max(4, Number(limit) || 24));
+  const mode = isTravelpayoutsMockMode() ? 'mock' : 'live';
+  const cacheKey = `tp:explore:v1:${mode}:${o}:${safeMonth || 'any'}:${direct ? 'direct' : 'all'}:${cur}`;
+
+  const cached = await redis.get(cacheKey);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      return { ...parsed, items: (parsed.items || []).slice(0, safeLimit) };
+    } catch {
+      // Перезапрашиваем при повреждённом кэше
+    }
+  }
+
+  let items = [];
+  if (isTravelpayoutsMockMode()) {
+    items = getMockExploreDeals({ origin: o, month: safeMonth, direct });
+  } else {
+    const token = getTravelpayoutsToken();
+    const fetchRaw = async (departureAtParam) => {
+      const query = new URLSearchParams({
+        origin: o,
+        unique: 'true',
+        sorting: 'price',
+        direct: direct ? 'true' : 'false',
+        limit: '30',
+        market: 'ru',
+        currency: cur.toLowerCase(),
+        one_way: 'true',
+        token,
+      });
+      if (departureAtParam) {
+        query.set('departure_at', departureAtParam);
+      }
+
+      const url = `${config.travelpayouts.apiBase}/aviasales/v3/prices_for_dates?${query.toString()}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'X-Access-Token': token,
+          'Accept-Encoding': 'gzip, deflate',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) {
+        throw new Error(`Travelpayouts explore error (${response.status})`);
+      }
+      const payload = await response.json();
+      const respCur = String(payload?.currency || cur).toUpperCase();
+      const rawList = Array.isArray(payload?.data) ? payload.data : [];
+
+      return rawList
+        .map((row) => {
+          const dest = String(row.destination || '').trim().toUpperCase();
+          const price = Math.round(Number(row.price || 0));
+          const airline = String(row.airline || '').trim().toUpperCase();
+          const depDate = String(row.departure_at || '').slice(0, 10);
+          if (!dest || dest === o || !Number.isFinite(price) || price <= 0 || !depDate) return null;
+          return {
+            origin: o,
+            destination: dest,
+            departureDate: depDate,
+            price,
+            currency: respCur,
+            airline,
+            airlineName: getAirlineName(airline),
+            transfers: Math.max(0, Number(row.transfers) || 0),
+            durationMin: Number(row.duration_to || row.duration || 0),
+          };
+        })
+        .filter(Boolean);
+    };
+
+    items = await fetchRaw(safeMonth);
+    // Если для конкретного месяца данных мало (например, дальний региональный хаб), добираем ближайшие даты
+    if (safeMonth && items.length < 6) {
+      const anyDates = await fetchRaw('');
+      const seenDest = new Set(items.map((x) => x.destination));
+      for (const candidate of anyDates) {
+        if (!seenDest.has(candidate.destination)) {
+          seenDest.add(candidate.destination);
+          items.push(candidate);
+        }
+      }
+    }
+
+    // Дедуплицируем по destination, оставляя минимальную цену
+    const byDest = new Map();
+    for (const item of items) {
+      const existing = byDest.get(item.destination);
+      if (!existing || item.price < existing.price) {
+        byDest.set(item.destination, item);
+      }
+    }
+    items = Array.from(byDest.values()).sort((a, b) => a.price - b.price);
+  }
+
+  const result = {
+    origin: o,
+    month: safeMonth || null,
+    direct,
+    currency: cur,
+    items,
+  };
+
+  if (items.length > 0) {
+    await redis.setEx(cacheKey, CALENDAR_CACHE_TTL_SEC, JSON.stringify(result));
+  }
+
+  return { ...result, items: items.slice(0, safeLimit) };
+}
