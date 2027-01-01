@@ -90,7 +90,11 @@ export default async function RootLayout({ children }) {
           counterId={seo.yandexMetrikaId}
           webvisor={seo.yandexMetrikaWebvisor}
         />
-        <TelegramProvider botUsername={seo.botUsername}>
+        <TelegramProvider
+          botUsername={seo.botUsername}
+          telegramUiMode={seo.telegramUiMode}
+          telegramShareMode={seo.telegramShareMode}
+        >
           <CurrencyProvider partnerLogosEnabled={seo.enablePartnerAirlineLogos}>
             <NewYearSnow enabled={seo.newYearThemeEnabled} />
             <div className="app-shell">

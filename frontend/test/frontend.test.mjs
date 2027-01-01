@@ -29,6 +29,8 @@ import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
   getRuntimeSeoConfig,
+  isTelegramFeatureEnabled,
+  normalizeTelegramMode,
   parseMetrikaId,
   sanitizeVerificationCode,
 } from '../src/lib/seo.js';
@@ -543,4 +545,32 @@ test('regional origin hubs catalog (9 hubs) and UTM share builders are complete 
 
   const tgIntent = buildTelegramShareIntentUrl(hubShare.url, hubShare.text);
   assert.ok(tgIntent.startsWith('https://t.me/share/url?'));
+
+  // Runtime Telegram UI/Share kill-switch (all | en_only | off)
+  assert.equal(normalizeTelegramMode('all'), 'all');
+  assert.equal(normalizeTelegramMode('en_only'), 'en_only');
+  assert.equal(normalizeTelegramMode('off'), 'off');
+  assert.equal(normalizeTelegramMode('false'), 'off');
+  assert.equal(normalizeTelegramMode(''), 'all');
+
+  assert.equal(isTelegramFeatureEnabled('all', 'ru'), true);
+  assert.equal(isTelegramFeatureEnabled('all', 'en'), true);
+  assert.equal(isTelegramFeatureEnabled('en_only', 'ru'), false);
+  assert.equal(isTelegramFeatureEnabled('en_only', 'en'), true);
+  assert.equal(isTelegramFeatureEnabled('off', 'ru'), false);
+  assert.equal(isTelegramFeatureEnabled('off', 'en'), false);
+
+  const tgDefault = getRuntimeSeoConfig({});
+  assert.equal(tgDefault.telegramUiMode, 'all');
+  assert.equal(tgDefault.telegramShareMode, 'all');
+
+  // TELEGRAM_SHARE_MODE наследует TELEGRAM_UI_MODE, если не задан явно
+  const tgInherited = getRuntimeSeoConfig({ TELEGRAM_UI_MODE: 'en_only' });
+  assert.equal(tgInherited.telegramUiMode, 'en_only');
+  assert.equal(tgInherited.telegramShareMode, 'en_only');
+
+  // Независимая настройка UI и Share
+  const tgSplit = getRuntimeSeoConfig({ TELEGRAM_UI_MODE: 'all', TELEGRAM_SHARE_MODE: 'off' });
+  assert.equal(tgSplit.telegramUiMode, 'all');
+  assert.equal(tgSplit.telegramShareMode, 'off');
 });

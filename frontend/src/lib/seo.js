@@ -12,6 +12,27 @@ export function sanitizeVerificationCode(raw) {
 }
 
 /**
+ * Режим отображения Telegram-функционала на сайте (без пересборки Docker, runtime .env):
+ * - all     : показывать на всех версиях сайта (RU и EN)
+ * - en_only : скрывать на русской версии (/), показывать только на английской (/en)
+ * - off     : полностью скрыть публичные кнопки и ссылки Telegram на всём сайте
+ */
+export function normalizeTelegramMode(raw, fallback = 'all') {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  if (clean === 'all' || clean === 'true' || clean === 'on' || clean === '1') return 'all';
+  if (clean === 'en_only' || clean === 'en' || clean === 'non_ru') return 'en_only';
+  if (clean === 'off' || clean === 'false' || clean === 'none' || clean === '0') return 'off';
+  return fallback;
+}
+
+export function isTelegramFeatureEnabled(mode, locale = 'ru') {
+  const normalized = normalizeTelegramMode(mode, 'all');
+  if (normalized === 'off') return false;
+  if (normalized === 'en_only') return String(locale || 'ru').toLowerCase().startsWith('en');
+  return true;
+}
+
+/**
  * Runtime SEO & Analytics конфигурация, читаемая сервером Next.js из окружения контейнера (.env).
  * Позволяет добавлять коды Яндекс Вебмастера, Google Search Console и Яндекс Метрики
  * в /opt/piligrim-vps/.env без пересборки Docker-образа.
@@ -43,6 +64,15 @@ export function getRuntimeSeoConfig(env = process.env) {
     .trim()
     .toLowerCase();
   const newYearThemeEnabled = !['false', '0', 'off', 'no'].includes(newYearRaw);
+  const telegramUiMode = normalizeTelegramMode(
+    env.TELEGRAM_UI_MODE ?? env.NEXT_PUBLIC_TELEGRAM_UI_MODE,
+    'all'
+  );
+  // Если TELEGRAM_SHARE_MODE не задан явно — наследует TELEGRAM_UI_MODE (управление одной переменной!)
+  const telegramShareMode = normalizeTelegramMode(
+    env.TELEGRAM_SHARE_MODE ?? env.NEXT_PUBLIC_TELEGRAM_SHARE_MODE,
+    telegramUiMode
+  );
   const operatorName = String(env.OPERATOR_NAME || env.NEXT_PUBLIC_OPERATOR_NAME || '').trim();
   const operatorStatus =
     String(env.OPERATOR_STATUS || env.NEXT_PUBLIC_OPERATOR_STATUS || '').trim() ||
@@ -73,6 +103,8 @@ export function getRuntimeSeoConfig(env = process.env) {
     botUsername,
     enablePartnerAirlineLogos,
     newYearThemeEnabled,
+    telegramUiMode,
+    telegramShareMode,
   };
 }
 

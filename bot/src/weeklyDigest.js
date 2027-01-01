@@ -302,6 +302,15 @@ export function parseDigestTargets(raw = '') {
 }
 
 /**
+ * Быстрый рубильник еженедельного автопостинга в каналы/группы (DIGEST_ENABLED=false останавливает
+ * публикации без удаления настроенного списка DIGEST_TARGETS).
+ */
+export function isDigestEnabled(env = process.env) {
+  const raw = String(env?.DIGEST_ENABLED ?? 'true').trim().toLowerCase();
+  return !['false', '0', 'off', 'no'].includes(raw);
+}
+
+/**
  * Читает все настроенные цели из env (поддерживает и DIGEST_TARGETS, и старый DIGEST_CHANNEL_ID одновременно).
  */
 export function getConfiguredDigestTargets(env = process.env) {

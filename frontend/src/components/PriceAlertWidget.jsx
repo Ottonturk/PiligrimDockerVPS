@@ -22,7 +22,7 @@ export default function PriceAlertWidget({
   const locale = localeProp || getLocaleFromPathname(pathname);
   const dict = getDictionary(locale).alerts;
 
-  const { hasVerifiedInitData, initData, botUsername } = useTelegram();
+  const { hasVerifiedInitData, initData, botUsername, canShowTelegramUi } = useTelegram();
   const { currency, formatConvertedPrice } = useCurrency();
   const [expanded, setExpanded] = useState(false);
   const [priceInput, setPriceInput] = useState(() => String(suggestTargetPriceRub(bestPriceRub)));
@@ -66,6 +66,11 @@ export default function PriceAlertWidget({
   }, [bestPriceRub, userEdited]);
 
   if (!origin || !destination || !departureDate) {
+    return null;
+  }
+
+  // Если Telegram UI скрыт для данной версии сайта (TELEGRAM_UI_MODE=en_only|off) и мы не внутри Mini App
+  if (!hasVerifiedInitData && !canShowTelegramUi(locale)) {
     return null;
   }
 

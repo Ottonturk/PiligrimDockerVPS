@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { isTelegramFeatureEnabled, normalizeTelegramMode } from '../lib/seo.js';
 
 const TELEGRAM_SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
 
@@ -12,6 +13,10 @@ const TelegramContext = createContext({
   hasVerifiedInitData: false,
   colorScheme: 'light',
   botUsername: 'PilgrimTravel_bot',
+  telegramUiMode: 'all',
+  telegramShareMode: 'all',
+  canShowTelegramUi: () => true,
+  canShowTelegramShare: () => true,
   openPartnerLink: (url) => {
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
   },
@@ -85,7 +90,12 @@ function loadTelegramSdkOnce() {
  * - управляет нативной кнопкой BackButton на внутренних страницах;
  * - открывает внешние партнёрские ссылки (/go/:token) через tg.openLink(), не закрывая Mini App.
  */
-export function TelegramProvider({ children, botUsername = 'PilgrimTravel_bot' }) {
+export function TelegramProvider({
+  children,
+  botUsername = 'PilgrimTravel_bot',
+  telegramUiMode = 'all',
+  telegramShareMode = 'all',
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [state, setState] = useState({
@@ -180,10 +190,17 @@ export function TelegramProvider({ children, botUsername = 'PilgrimTravel_bot' }
     };
   }, [pathname, router, state.isTma]);
 
+  const normalizedUiMode = normalizeTelegramMode(telegramUiMode, 'all');
+  const normalizedShareMode = normalizeTelegramMode(telegramShareMode, normalizedUiMode);
+
   const value = useMemo(
     () => ({
       ...state,
       botUsername: String(botUsername || 'PilgrimTravel_bot').replace(/^@/, ''),
+      telegramUiMode: normalizedUiMode,
+      telegramShareMode: normalizedShareMode,
+      canShowTelegramUi: (loc = 'ru') => isTelegramFeatureEnabled(normalizedUiMode, loc),
+      canShowTelegramShare: (loc = 'ru') => isTelegramFeatureEnabled(normalizedShareMode, loc),
       openPartnerLink: (url) => {
         if (typeof window === 'undefined' || !url) return;
         const absoluteUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
@@ -197,7 +214,7 @@ export function TelegramProvider({ children, botUsername = 'PilgrimTravel_bot' }
         window.open(absoluteUrl, '_blank', 'noopener,noreferrer');
       },
     }),
-    [state, botUsername]
+    [state, botUsername, normalizedUiMode, normalizedShareMode]
   );
 
   return <TelegramContext.Provider value={value}>{children}</TelegramContext.Provider>;

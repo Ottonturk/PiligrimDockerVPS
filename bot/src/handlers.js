@@ -16,6 +16,7 @@ import {
 import {
   generateWeeklyDigestPosts,
   getConfiguredDigestTargets,
+  isDigestEnabled,
   publishDigestToTargets,
 } from './weeklyDigest.js';
 import {
@@ -542,6 +543,11 @@ export async function handleDigestCommand(ctx, { publish = false } = {}) {
   }
 
   const targets = getConfiguredDigestTargets(process.env);
+  if (publish && !isDigestEnabled(process.env)) {
+    return ctx.reply(
+      '⏸ Публикация дайджеста остановлена флагом DIGEST_ENABLED=false в .env. Превью доступно командой /digest_preview.'
+    );
+  }
   if (publish && targets.length === 0) {
     return ctx.reply(
       '⚠️ Не заданы цели публикации в .env (DIGEST_TARGETS или DIGEST_CHANNEL_ID, например: @public_channel,-1001234567890,@public_group). Сначала укажите каналы/группы или используйте /digest_preview.'

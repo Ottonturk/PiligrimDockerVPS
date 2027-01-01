@@ -15,7 +15,7 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
   const locale = localeProp || getLocaleFromPathname(pathname);
   const dict = getDictionary(locale).alerts;
 
-  const { hasVerifiedInitData, initData, botUsername } = useTelegram();
+  const { hasVerifiedInitData, initData, botUsername, canShowTelegramUi } = useTelegram();
   const { currency, formatConvertedPrice } = useCurrency();
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -142,6 +142,30 @@ export default function AlertsCabinetClient({ locale: localeProp }) {
   };
 
   if (!hasVerifiedInitData) {
+    if (!canShowTelegramUi(locale)) {
+      const isEn = locale === 'en';
+      return (
+        <div className="card prose">
+          <h2 style={{ marginTop: 0 }}>
+            {isEn ? 'Price drop alerts' : 'Подписки на снижение цен'}
+          </h2>
+          <p>
+            {isEn
+              ? 'External messenger notifications are currently disabled for this regional version of the website. You can still compare live fares and low-fare calendars directly on the site.'
+              : 'Уведомления через внешние мессенджеры отключены для данной региональной версии сайта. Вы по-прежнему можете сравнивать актуальные тарифы и графики низких цен прямо на сайте.'}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '18px' }}>
+            <Link href={localizePath('/explore', locale)} className="btn btn--primary">
+              {isEn ? 'Where to fly →' : 'Куда улететь →'}
+            </Link>
+            <Link href={localizePath('/', locale)} className="btn btn--secondary">
+              {dict.webToSearch}
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
     const botLink = buildAlertsCabinetBotLink(botUsername);
     return (
       <div className="card prose">

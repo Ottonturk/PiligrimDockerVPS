@@ -17,6 +17,7 @@ import {
   generateWeeklyDigestPosts,
   getConfiguredDigestTargets,
   getIsoWeekKey,
+  isDigestEnabled,
   publishDigestToTargets,
   shouldSendWeeklyDigestNow,
 } from './weeklyDigest.js';
@@ -164,7 +165,8 @@ if (!token || token === 'your_token_here') {
   }, alertIntervalMinutes * 60_000);
 
   // Еженедельный автопостинг «Самые лучшие цены недели» в один или несколько Telegram-каналов и групп
-  // (поддерживает DIGEST_TARGETS и/или DIGEST_CHANNEL_ID через запятую: public/private каналы, группы, ветки)
+  // (поддерживает DIGEST_ENABLED=true|false и DIGEST_TARGETS / DIGEST_CHANNEL_ID через запятую)
+  const digestEnabled = isDigestEnabled(process.env);
   const digestTargets = getConfiguredDigestTargets(process.env);
   const digestDayOfWeek = Number(process.env.DIGEST_DAY_OF_WEEK ?? 1); // 1 = Понедельник
   const digestHourUtc = Number(process.env.DIGEST_HOUR_UTC ?? 8); // 08:00 UTC = 11:00 МСК
@@ -172,7 +174,7 @@ if (!token || token === 'your_token_here') {
   let lastDigestWeek = '';
 
   async function runWeeklyDigestTick() {
-    if (digestTargets.length === 0) return;
+    if (!digestEnabled || digestTargets.length === 0) return;
     const now = new Date();
     if (
       !shouldSendWeeklyDigestNow({
@@ -219,7 +221,7 @@ if (!token || token === 'your_token_here') {
     }
   }
 
-  if (digestTargets.length > 0) {
+  if (digestEnabled && digestTargets.length > 0) {
     setInterval(() => {
       runWeeklyDigestTick();
     }, 15 * 60_000);
@@ -227,6 +229,8 @@ if (!token || token === 'your_token_here') {
       `Weekly Telegram digest scheduled for ${digestTargets.map((t) => t.label).join(', ')} ` +
         `(UTC day=${digestDayOfWeek}, hour=${digestHourUtc}, maxPosts=${digestMaxPosts}).`
     );
+  } else if (!digestEnabled) {
+    console.log('Weekly Telegram digest paused (DIGEST_ENABLED=false).');
   }
 
   console.log(`Starting ${botHandle} (RU/EN-GB, alert check every ${alertIntervalMinutes}m)...`);
