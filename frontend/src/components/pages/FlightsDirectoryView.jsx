@@ -16,6 +16,7 @@ import {
 import { LOCALE_META, buildLocaleAlternates, localizePath } from '../../lib/i18n/config.js';
 import { getDictionary } from '../../lib/i18n/dictionaries.js';
 import { getRouteArtworkUrl, getRouteVisualVariant } from '../../lib/artwork.js';
+import { getLocalizedOriginHubs } from '../../lib/originHubsCatalog.js';
 
 export function buildFlightsDirectoryMetadata(locale = 'ru') {
   const seo = getRuntimeSeoConfig();
@@ -98,6 +99,8 @@ export default function FlightsDirectoryView({ locale = 'ru' }) {
   const exoticRoutes = getLocalizedRoutes(EXOTIC_ROUTES, locale);
   const asiaRoutes = getLocalizedRoutes(ASIA_ROUTES, locale);
   const allLocalizedRoutes = getLocalizedRoutes(CURATED_ROUTES, locale);
+  const originHubs = getLocalizedOriginHubs(locale);
+  const isEn = locale === 'en';
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(
     [
@@ -124,6 +127,40 @@ export default function FlightsDirectoryView({ locale = 'ru' }) {
           <p className="hero__subtitle" style={{ marginBottom: 0 }}>
             {dict.heroSubtitle}
           </p>
+        </div>
+      </section>
+
+      <section className="section section--compact">
+        <div className="container">
+          <div className="card">
+            <div className="section__header" style={{ marginBottom: '12px' }}>
+              <div>
+                <h2 className="section__title" style={{ fontSize: '18px' }}>
+                  {isEn ? 'Fly from your city (9 Russian hubs)' : 'Вылеты из вашего города (9 хабов РФ)'}
+                </h2>
+                <p className="section__subtitle">
+                  {isEn
+                    ? 'Open a regional departure hub to browse live low fares by budget'
+                    : 'Откройте страницу города вылета, чтобы подобрать самые дешёвые билеты по бюджету'}
+                </p>
+              </div>
+              <Link href={localizePath('/explore', locale)} className="btn btn--secondary btn--sm">
+                {isEn ? 'Where to fly →' : 'Куда улететь →'}
+              </Link>
+            </div>
+            <div className="hub-links-strip">
+              {originHubs.map((hub) => (
+                <Link
+                  key={hub.slug}
+                  href={localizePath(`/from/${hub.slug}`, locale)}
+                  className="hub-link-pill"
+                >
+                  <span>{isEn ? `From ${hub.name}` : hub.nameFrom}</span>
+                  <span className="hub-link-pill__code">{hub.iata}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 

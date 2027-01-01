@@ -94,15 +94,16 @@ export function buildSearchKeyboard({
     kb.row();
   }
 
-  // 5-й ряд: открыть полную выдачу в Mini App / Web (на языке пользователя) + Поделиться + Главная
+  // 5-й ряд: открыть полную выдачу в Mini App / Web (на языке пользователя) + Поделиться (с UTM) + Главная
   if (siteUrl && origin && destination && departureDate) {
     const searchPath = `/search?origin=${origin}&destination=${destination}&departureDate=${departureDate}&adults=1`;
     const searchUrl = localizeMiniAppUrl(siteUrl, searchPath, loc);
+    const utmShareTarget = `${searchUrl}&utm_source=telegram&utm_medium=bot_share&utm_campaign=search_share&utm_content=${origin.toLowerCase()}-${destination.toLowerCase()}`;
     const shareText =
       loc === 'en'
         ? `Flights ${origin} → ${destination} (${formatBotShortDate(departureDate, loc)}) on Piligrim Flights`
         : `Авиабилеты ${origin} → ${destination} (${formatBotShortDate(departureDate, loc)}) на Piligrim Flights`;
-    const shareUrl = `https://t.me/share/url?${new URLSearchParams({ url: searchUrl, text: shareText }).toString()}`;
+    const shareUrl = `https://t.me/share/url?${new URLSearchParams({ url: utmShareTarget, text: shareText }).toString()}`;
     if (searchUrl.startsWith('https://')) {
       kb.webApp(t.buttons.openSearchMiniApp, searchUrl);
     } else if (searchUrl.startsWith('http://')) {

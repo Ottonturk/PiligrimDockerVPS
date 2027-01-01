@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ImageResponse } from 'next/og';
 import { CURATED_ROUTES, getLocalizedRouteBySlug } from '../../lib/routesCatalog.js';
+import { ORIGIN_HUBS, getLocalizedOriginHubBySlug } from '../../lib/originHubsCatalog.js';
 import { getRuntimeSeoConfig } from '../../lib/seo.js';
 import { normalizeLocale } from '../../lib/i18n/config.js';
 
@@ -105,9 +106,12 @@ export async function GET(request) {
   const seo = getRuntimeSeoConfig();
   const domainLabel = seo.siteUrl.replace(/^https?:\/\//, '');
 
-  // Строго проверяем slug по курируемому каталогу — исключаем генерацию произвольных картинок злоумышленниками
-  const route = slug ? getLocalizedRouteBySlug(slug, locale) : null;
-  const theme = getCategoryTheme(route?.category || 'popular');
+  // Строго проверяем slug по курируемому каталогу маршрутов или хабов — исключаем генерацию произвольных картинок
+  const route = type !== 'origin' && slug ? getLocalizedRouteBySlug(slug, locale) : null;
+  const originHub = type === 'origin' && slug ? getLocalizedOriginHubBySlug(slug, locale) : null;
+  const theme = getCategoryTheme(
+    route?.category || (type === 'origin' || type === 'explore' ? 'deals' : 'popular')
+  );
 
   let eyebrow = isEn ? 'Independent Flight Metasearch' : 'Независимый метапоисковик авиабилетов';
   let title = isEn ? 'Transparent flight comparison' : 'Честный поиск и сравнение авиабилетов';
@@ -139,6 +143,27 @@ export async function GET(request) {
       isEn ? 'Low-fare calendar' : 'Календарь низких цен',
       isEn ? 'No hidden fees' : 'Без наценок',
     ];
+  } else if (originHub) {
+    iataBadge = `${originHub.iata} → *`;
+    eyebrow = `${originHub.region} · ${originHub.airports[0]}`;
+    title = isEn
+      ? `Cheap Flights from ${originHub.name}`
+      : `Дешёвые авиабилеты ${originHub.nameFrom}`;
+    subtitle = isEn
+      ? 'Live low-fare finder by budget, direct routes, and 6-month fare calendars — zero hidden fees'
+      : 'Подбор дешёвых направлений по бюджету, прямые рейсы и календари низких цен без наценок';
+    badges = isEn
+      ? ['Budget filter', 'Direct & connecting', 'Zero commission']
+      : ['Фильтр бюджета', 'Прямые и стыковки', 'Без комиссии'];
+  } else if (type === 'explore') {
+    eyebrow = isEn ? 'Live Low-Fare Radar' : 'Радар низких цен';
+    title = isEn ? 'Where to Fly from Your City' : 'Куда улететь из моего города';
+    subtitle = isEn
+      ? `Compare cheapest live destinations from ${ORIGIN_HUBS.length} Russian hubs by budget and month`
+      : `Самые дешёвые вылеты из ${ORIGIN_HUBS.length} городов России с фильтром по бюджету и месяцам`;
+    badges = isEn
+      ? ['9 Russian hubs', 'Budget filter', 'No hidden fees']
+      : ['9 городов РФ', 'Подбор по бюджету', 'Без наценок'];
   } else if (type === 'flights') {
     eyebrow = isEn ? 'Curated Route Directory' : 'Каталог направлений';
     title = isEn

@@ -10,6 +10,7 @@ export const DICTIONARIES = {
     brandTagline: 'Честное сравнение авиабилетов',
     nav: {
       search: 'Поиск билетов',
+      explore: 'Куда улететь',
       flights: 'Направления',
       about: 'О сервисе',
       contacts: 'Контакты',
@@ -325,6 +326,7 @@ export const DICTIONARIES = {
     brandTagline: 'Transparent flight comparison',
     nav: {
       search: 'Search flights',
+      explore: 'Where to fly',
       flights: 'Destinations',
       about: 'About',
       contacts: 'Contact',

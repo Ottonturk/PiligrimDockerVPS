@@ -2,6 +2,7 @@ import Link from 'next/link';
 import SearchForm from '../SearchForm.jsx';
 import RecentSearchesBar from '../RecentSearchesBar.jsx';
 import PriceText from '../PriceText.jsx';
+import ExploreDealsWidget from '../ExploreDealsWidget.jsx';
 import {
   ASIA_ROUTES,
   BEST_DEALS_ROUTES,
@@ -11,7 +12,7 @@ import {
   getLocalizedRoutes,
 } from '../../lib/routesCatalog.js';
 import { getDefaultCalendarMonth, pluralizeRu } from '../../lib/formatters.js';
-import { fetchBestDealsMinPricesSSR } from '../../lib/serverApi.js';
+import { fetchBestDealsMinPricesSSR, fetchExploreDealsSSR } from '../../lib/serverApi.js';
 import {
   buildOgImageUrl,
   buildOrganizationJsonLd,
@@ -119,7 +120,10 @@ export default async function HomePageView({ locale = 'ru' }) {
   const asiaRoutes = getLocalizedRoutes(ASIA_ROUTES.slice(0, 8), locale);
 
   const dealMonth = getDefaultCalendarMonth(1);
-  const dealPricesMap = await fetchBestDealsMinPricesSSR(dealRoutes, dealMonth);
+  const [dealPricesMap, initialExplore] = await Promise.all([
+    fetchBestDealsMinPricesSSR(dealRoutes, dealMonth),
+    fetchExploreDealsSSR({ origin: 'MOW', limit: 8 }),
+  ]);
 
   const seo = getRuntimeSeoConfig();
   const orgJsonLd = buildOrganizationJsonLd(seo, locale);
@@ -220,6 +224,19 @@ export default async function HomePageView({ locale = 'ru' }) {
               />
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="section section--compact">
+        <div className="container">
+          <ExploreDealsWidget
+            locale={locale}
+            initialOrigin="MOW"
+            initialData={initialExplore}
+            showCitySwitcher
+            showHubLink
+            limit={8}
+          />
         </div>
       </section>
 

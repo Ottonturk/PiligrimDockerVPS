@@ -9,6 +9,7 @@ import { getDirectoryStats, warmReferenceDirectories } from './services/location
 import { purgeExpiredPersonalData } from './services/userPrefsService.js';
 import searchRoutes from './routes/search.routes.js';
 import calendarRoutes from './routes/calendar.routes.js';
+import exploreRoutes from './routes/explore.routes.js';
 import locationsRoutes from './routes/locations.routes.js';
 import alertsRoutes from './routes/alerts.routes.js';
 import ratesRoutes from './routes/rates.routes.js';
@@ -139,6 +140,7 @@ app.get('/api/v1/stats', async (req, res) => {
 
 app.use('/api/v1/search', searchRoutes);
 app.use('/api/v1/calendar', calendarRoutes);
+app.use('/api/v1/explore', exploreRoutes);
 app.use('/api/v1/locations', locationsRoutes);
 app.use('/api/v1/alerts', alertsRoutes);
 app.use('/api/v1/rates', ratesRoutes);
