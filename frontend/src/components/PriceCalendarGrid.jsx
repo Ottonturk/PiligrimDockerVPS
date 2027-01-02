@@ -227,6 +227,8 @@ export default function PriceCalendarGrid({
                       <Link
                         key={bar.date}
                         href={searchHref}
+                        prefetch={false}
+                        rel="nofollow"
                         role="listitem"
                         className="price-chart__col"
                         title={titleText}
@@ -256,7 +258,12 @@ export default function PriceCalendarGrid({
 
               return (
                 <div key={day.date} className={`calendar-day${isBest ? ' calendar-day--best' : ''}`}>
-                  <Link href={searchHref} style={{ color: 'inherit', textDecoration: 'none' }}>
+                  <Link
+                    href={searchHref}
+                    prefetch={false}
+                    rel="nofollow"
+                    style={{ color: 'inherit', textDecoration: 'none' }}
+                  >
                     <div className="calendar-day__date">{formatShortDate(day.date, locale)}</div>
                     <div className="calendar-day__price">
                       {formatConvertedPrice(day.price, day.currency, locale)}
@@ -274,20 +281,19 @@ export default function PriceCalendarGrid({
                   </Link>
 
                   {day.redirectUrl && (
-                    <a
-                      href={day.redirectUrl}
-                      target="_blank"
-                      rel="nofollow sponsored noopener noreferrer"
-                      style={{ fontSize: '12px', fontWeight: 600 }}
-                      onClick={(e) => {
+                    <button
+                      type="button"
+                      className="calendar-day__ticket-btn"
+                      onClick={() => {
                         if (isTma) {
-                          e.preventDefault();
                           openPartnerLink(day.redirectUrl);
+                        } else if (typeof window !== 'undefined') {
+                          window.open(day.redirectUrl, '_blank', 'noopener,noreferrer');
                         }
                       }}
                     >
                       {dict.toTicket}
-                    </a>
+                    </button>
                   )}
                 </div>
               );

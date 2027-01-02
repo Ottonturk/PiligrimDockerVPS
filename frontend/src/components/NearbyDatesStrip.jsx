@@ -121,6 +121,8 @@ export default function NearbyDatesStrip({
             <Link
               key={date}
               href={`${localizePath('/search', locale)}?${params.toString()}`}
+              prefetch={false}
+              rel="nofollow"
               className={`nearby-day${isCurrent ? ' nearby-day--active' : ''}${isCheapest ? ' nearby-day--best' : ''}`}
             >
               <span className="nearby-day__date">{formatShortDate(date, locale)}</span>

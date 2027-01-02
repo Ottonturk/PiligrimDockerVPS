@@ -12,6 +12,14 @@ import {
 
 const router = Router();
 const TOKEN_REGEX = /^[a-f0-9]{8,32}$/i;
+const BOT_UA_REGEX =
+  /(bot|crawler|spider|slurp|yandex|googlebot|bingbot|baiduspider|bytespider|ahrefs|semrush|mj12bot|dotbot|petalbot|gptbot|claudebot|amazonbot|applebot|facebookexternalhit|facebot|whatsapp|viber|slackbot|discordbot|telegrambot|twitterbot|linkedinbot|headlesschrome|phantomjs|python-requests|python-urllib|go-http-client|scrapy|wget|axios\/)/i;
+
+export function isAutomatedBotUserAgent(ua = '') {
+  const clean = String(ua || '').trim();
+  if (!clean) return false;
+  return BOT_UA_REGEX.test(clean);
+}
 
 function isAllowedPartnerUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
@@ -38,6 +46,14 @@ router.get('/:token', async (req, res) => {
   // Гарантируем, что поисковые роботы никогда не индексируют трекер партнёрских редиректов
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+  // Защита партнёрской статистики (Travelpayouts / Яндекс / Купибилет) от бот-кликов и HEAD-сканеров
+  if (req.method === 'HEAD') {
+    return res.status(204).end();
+  }
+  if (isAutomatedBotUserAgent(req.header('user-agent'))) {
+    return res.status(403).send('Automated redirects are disabled.');
+  }
 
   const token = String(req.params.token || '');
   if (!TOKEN_REGEX.test(token)) {

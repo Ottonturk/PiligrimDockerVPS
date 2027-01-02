@@ -173,6 +173,8 @@ jobs:
               docker logout ghcr.io || true
               echo "Moscow local full-stack updated."
             fi
+            docker compose up -d --no-deps --force-recreate edge-nginx
+            docker compose exec -T edge-nginx nginx -t
             docker compose exec -T edge-nginx sh -c "rm -rf /var/cache/nginx/pages/*"
-            echo "Edge HTML page cache purged."
+            echo "Edge nginx reloaded and HTML page cache purged."
           EOF
