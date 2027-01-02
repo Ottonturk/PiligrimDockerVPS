@@ -284,6 +284,8 @@ export default function ExploreDealsWidget({
               <Link
                 key={`${item.origin}-${item.destination}-${item.departureDate}`}
                 href={targetHref}
+                prefetch={hasCuratedPage ? undefined : false}
+                rel={hasCuratedPage ? undefined : 'nofollow'}
                 className="explore-card"
               >
                 <div className="explore-card__top">

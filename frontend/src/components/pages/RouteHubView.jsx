@@ -220,6 +220,8 @@ export default async function RouteHubView({ slug, locale = 'ru' }) {
                         <td>
                           <Link
                             href={`${searchBase}?origin=${route.origin}&destination=${route.destination}&departureDate=${day.date}&adults=1`}
+                            prefetch={false}
+                            rel="nofollow"
                             className="btn btn--secondary btn--sm"
                           >
                             {dict.compareBtn}

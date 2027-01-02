@@ -136,7 +136,10 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         assert len(filtered_items) == 1
         assert filtered_items[0]["maxStops"] == 0
 
-        # 6. Календарь низких цен (/api/v1/calendar) + трекер /go/:token
+        # 6. Календарь низких цен (/api/v1/calendar) + трекер /go/:token (антибот + браузерный 302)
+        browser_headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36"
+        }
         cal_resp = requests.get(
             f"{base_url}/api/v1/calendar",
             params={"origin": "MOW", "destination": "IST", "month": "2026-07"},
@@ -147,7 +150,16 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         assert len(cal_data["days"]) == 31
         assert cal_data["stats"]["minPrice"] > 0
         cal_token = cal_data["days"][0]["redirectUrl"].split("/go/")[1]
-        cal_redir = requests.get(f"{base_url}/go/{cal_token}", allow_redirects=False, timeout=5)
+        # Автоматизированные скрипты (python-requests) получают 403 до редиректа
+        bot_redir = requests.get(f"{base_url}/go/{cal_token}", allow_redirects=False, timeout=5)
+        assert bot_redir.status_code == 403
+        # Живые браузеры получают 302 на партнёра
+        cal_redir = requests.get(
+            f"{base_url}/go/{cal_token}",
+            headers=browser_headers,
+            allow_redirects=False,
+            timeout=5,
+        )
         assert cal_redir.status_code == 302
         assert "sub_id=cal_web_MOW_IST" in cal_redir.headers["Location"]
 
@@ -171,7 +183,12 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         first_offer = items[0]["offers"][0]
         assert "affiliateUrl" not in first_offer
         token = first_offer["redirectUrl"].split("/go/")[1]
-        redir = requests.get(f"{base_url}/go/{token}", allow_redirects=False, timeout=5)
+        redir = requests.get(
+            f"{base_url}/go/{token}",
+            headers=browser_headers,
+            allow_redirects=False,
+            timeout=5,
+        )
         assert redir.status_code == 302
         assert redir.headers.get("X-Robots-Tag") == "noindex, nofollow"
         assert "no-store" in redir.headers.get("Cache-Control", "")
@@ -181,7 +198,12 @@ def test_backend_flight_search_calendar_locations_and_redirect():
         assert "sub_id=web_MOW_IST" in location
 
         # 9. Проверка 404 на несуществующий токен
-        missing = requests.get(f"{base_url}/go/abcdef123456", allow_redirects=False, timeout=5)
+        missing = requests.get(
+            f"{base_url}/go/abcdef123456",
+            headers=browser_headers,
+            allow_redirects=False,
+            timeout=5,
+        )
         assert missing.status_code == 404
         assert "FindBetterPrice" not in missing.text
 

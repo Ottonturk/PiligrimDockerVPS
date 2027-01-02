@@ -1117,7 +1117,19 @@ test('HTTP integration: partner comparisons (Kupibilet + Trip.com) work over POS
     assert.ok(kb?.redirectUrl?.startsWith(`${baseUrl}/go/`));
     assert.ok(trip?.redirectUrl?.startsWith(`${baseUrl}/go/`));
 
-    // 2. /go/:token редиректит 302 с noindex/no-store на travel.yandex.ru, kupibilet.ru и tp.media (Trip.com)
+    // 2. /go/:token блокирует ботов (403) и HEAD (204), а для живых браузеров редиректит 302 с noindex/no-store
+    const botBlocked = await fetch(yandexOffer.redirectUrl, {
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com)' },
+    });
+    assert.equal(botBlocked.status, 403);
+
+    const headIgnored = await fetch(yandexOffer.redirectUrl, {
+      method: 'HEAD',
+      redirect: 'manual',
+    });
+    assert.equal(headIgnored.status, 204);
+
     const yaOfferRedir = await fetch(yandexOffer.redirectUrl, { redirect: 'manual' });
     assert.equal(yaOfferRedir.status, 302);
     assert.equal(yaOfferRedir.headers.get('x-robots-tag'), 'noindex, nofollow');

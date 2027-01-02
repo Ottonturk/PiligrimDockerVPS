@@ -2607,3 +2607,19 @@ html.is-tma .hero {
   display: flex;
   justify-content: flex-end;
 }
+
+.calendar-day__ticket-btn {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--brand-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-day__ticket-btn:hover {
+  text-decoration: underline;
+}
